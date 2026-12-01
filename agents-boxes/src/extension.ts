@@ -7,6 +7,7 @@
 import * as vscode from 'vscode';
 import { applyAltMenuFocus } from './boxes/altMenuFocus';
 import { ChatTerminalPanel, type CheckApi } from './boxes/chatTerminalPanel';
+import { disposeLaunchTemplates, initLaunchTemplates } from './boxes/launchTemplates';
 import { TerminalSessionStore } from './boxes/terminalSessions';
 
 const LOG_PREFIX = '[agents-boxes]';
@@ -18,6 +19,15 @@ export async function activate(
   const channel = vscode.window.createOutputChannel('Agents Boxes');
   context.subscriptions.push(channel);
   channel.appendLine(`${LOG_PREFIX} activate`);
+
+  try {
+    await initLaunchTemplates(context);
+    context.subscriptions.push({ dispose: () => { void disposeLaunchTemplates(); } });
+  } catch (err: unknown) {
+    channel.appendLine(
+      `${LOG_PREFIX} initLaunchTemplates failed: ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
 
   void applyAltMenuFocus(context).catch((err: unknown) => {
     channel.appendLine(`${LOG_PREFIX} altMenuFocus failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -66,4 +76,5 @@ export async function activate(
 }
 
 export function deactivate(): void {
+  void disposeLaunchTemplates();
 }

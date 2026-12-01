@@ -84,12 +84,15 @@ export type IncomingMessage =
   | { type: 'requestLaunchMenu' }
   | { type: 'closeSession'; id: string }
   | { type: 'input'; id: string; data: string }
+  | { type: 'clipboardWrite'; text: string }
+  | { type: 'clipboardPaste'; id: string }
   | { type: 'resize'; id: string; cols: number; rows: number }
   | { type: 'restart'; id: string }
   | { type: 'getSettings' }
   | { type: 'updateSettings'; settings: TerminalSettingsPayload }
   | { type: 'upsertTemplate'; template: { id?: string; name: string; profileId: string; commands: string[] } }
   | { type: 'deleteTemplate'; id: string }
+  | { type: 'commitTemplates'; template?: { id?: string; name: string; profileId: string; commands: string[] } }
   | { type: 'acceptAllChanges' }
   | { type: 'requestPendingSummaries' }
   | { type: 'acceptPendingFile'; path: string }

@@ -238,7 +238,8 @@
       {
         "command": "agents-check.revertAllHunks",
         "key": "ctrl+shift+z",
-        "mac": "cmd+shift+z"
+        "mac": "cmd+shift+z",
+        "when": "!agents-boxes.terminalFocus"
       },
       {
         "command": "agents-check.prevFile",
@@ -249,6 +250,18 @@
         "command": "agents-check.nextFile",
         "key": "alt+l",
         "when": "agents-check.hasPendingDiff"
+      },
+      {
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "command": "-undo",
+        "when": "agents-boxes.terminalFocus"
+      },
+      {
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "command": "-redo",
+        "when": "agents-boxes.terminalFocus"
       }
     ]
   },
@@ -264,6 +277,7 @@
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^3.7.1",
+    "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
   },
   "dependencies": {

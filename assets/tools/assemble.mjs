@@ -66,9 +66,11 @@ function main() {
   copyDir(path.join(checkRoot, 'out'), checkOut);
   copyDir(path.join(boxesRoot, 'out'), boxesOut);
 
+  run(streamRoot, 'node', [path.join(streamRoot, 'scripts', 'bundle-runtime.mjs')]);
+
   run(monoRoot, 'node', [path.join(__dirname, 'sync-assets.mjs')]);
 
-  console.log('[assemble] staged out/check, out/boxes; assets/ linked');
+  console.log('[assemble] staged bundled Check/Boxes runtime; assets/ linked');
 }
 
 main();
