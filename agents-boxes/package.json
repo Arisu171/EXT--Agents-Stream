@@ -55,6 +55,20 @@
         "command": "agents-boxes.focusTerminal",
         "title": "Agents Boxes: Focus Terminal"
       }
+    ],
+    "keybindings": [
+      {
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "command": "-undo",
+        "when": "agents-boxes.terminalFocus"
+      },
+      {
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "command": "-redo",
+        "when": "agents-boxes.terminalFocus"
+      }
     ]
   },
   "scripts": {

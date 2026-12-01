@@ -5,6 +5,7 @@ import { TerminalSessionStore } from './terminalSessions';
 import { listIdeTerminalProfiles } from './terminalProfiles';
 import { isAbsoluteFsPath } from './cwdTracker';
 import {
+  commitLaunchTemplates,
   deleteLaunchTemplate,
   findLaunchTemplate,
   loadLaunchTemplates,
@@ -28,6 +29,7 @@ import { THEME_PRESET_IDS } from './terminalThemes';
 
 const SETTINGS_KEY = 'agents-boxes.terminal.settings';
 const CHECK_EXTENSION_ID = 'orias.agents-check';
+const TERMINAL_FOCUS_CONTEXT = 'agents-boxes.terminalFocus';
 
 export type PendingSummary = {
   path: string;
@@ -77,11 +79,18 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
     this.view = webviewView;
     this.attach(webviewView.webview);
     this.disposeSub?.dispose();
-    this.disposeSub = webviewView.onDidDispose(() => {
-      if (this.view === webviewView) {
-        this.detach();
-      }
-    });
+    this.disposeSub = vscode.Disposable.from(
+      webviewView.onDidDispose(() => {
+        if (this.view === webviewView) {
+          this.detach();
+        }
+      }),
+      webviewView.onDidChangeVisibility(() => {
+        if (!webviewView.visible) {
+          this.setTerminalFocusContext(false);
+        }
+      }),
+    );
   }
 
   focusTerminal(): void {
@@ -99,7 +108,12 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
     this.detach();
   }
 
+  private setTerminalFocusContext(focused: boolean): void {
+    void vscode.commands.executeCommand('setContext', TERMINAL_FOCUS_CONTEXT, focused);
+  }
+
   private detach(): void {
+    this.setTerminalFocusContext(false);
     this.messageSub?.dispose();
     this.messageSub = undefined;
     this.disposeSub?.dispose();
@@ -137,7 +151,7 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
         await this.postPendingSummaries();
         return;
       case 'createSession': {
-        const template = findLaunchTemplate(this.context, msg.templateId);
+        const template = findLaunchTemplate(msg.templateId);
         this.sessions.create({
           cols: msg.cols,
           rows: msg.rows,
@@ -156,6 +170,21 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
       case 'input':
         this.sessions.write(msg.id, msg.data);
         return;
+      case 'terminalFocusState':
+        this.setTerminalFocusContext(!!msg.focused);
+        return;
+      case 'clipboardWrite': {
+        const text = typeof msg.text === 'string' ? msg.text : '';
+        if (text) {
+          await vscode.env.clipboard.writeText(text);
+        }
+        return;
+      }
+      case 'clipboardPaste': {
+        const text = await vscode.env.clipboard.readText();
+        this.post({ type: 'clipboardPasteResult', id: msg.id, text: text ?? '' });
+        return;
+      }
       case 'resize':
         this.sessions.resize(msg.id, msg.cols, msg.rows);
         return;
@@ -170,7 +199,7 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
         this.post({
           type: 'settings',
           settings: this.loadSettingsPayload(),
-          templates: loadLaunchTemplates(this.context),
+          templates: loadLaunchTemplates(),
         });
         return;
       case 'updateSettings':
@@ -178,22 +207,50 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
         this.post({
           type: 'settings',
           settings: this.loadSettingsPayload(),
-          templates: loadLaunchTemplates(this.context),
+          templates: loadLaunchTemplates(),
         });
         return;
       case 'upsertTemplate':
         try {
-          await upsertLaunchTemplate(this.context, msg.template);
+          await upsertLaunchTemplate(msg.template);
           this.postLaunchMenu();
+          this.post({
+            type: 'settings',
+            settings: this.loadSettingsPayload(),
+            templates: loadLaunchTemplates(),
+          });
         } catch (err: unknown) {
           void vscode.window.showErrorMessage(
-            `Could not save template: ${err instanceof Error ? err.message : String(err)}`
+            `Could not apply template: ${err instanceof Error ? err.message : String(err)}`
           );
         }
         return;
       case 'deleteTemplate':
-        await deleteLaunchTemplate(this.context, msg.id);
+        await deleteLaunchTemplate(msg.id);
         this.postLaunchMenu();
+        this.post({
+          type: 'settings',
+          settings: this.loadSettingsPayload(),
+          templates: loadLaunchTemplates(),
+        });
+        return;
+      case 'commitTemplates':
+        try {
+          if (msg.template) {
+            await upsertLaunchTemplate(msg.template);
+          }
+          await commitLaunchTemplates();
+          this.postLaunchMenu();
+          this.post({
+            type: 'settings',
+            settings: this.loadSettingsPayload(),
+            templates: loadLaunchTemplates(),
+          });
+        } catch (err: unknown) {
+          void vscode.window.showErrorMessage(
+            `Could not save templates: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
         return;
       case 'acceptAllChanges': {
         const api = await this.resolveCheckApi();
@@ -297,7 +354,7 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
     this.post({
       type: 'launchMenu',
       profiles,
-      templates: loadLaunchTemplates(this.context),
+      templates: loadLaunchTemplates(),
     });
   }
 

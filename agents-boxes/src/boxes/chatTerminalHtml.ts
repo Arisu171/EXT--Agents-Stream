@@ -501,9 +501,9 @@ export function buildChatTerminalHtml(args: {
         else { const d = launchProfiles.find((p) => p.isDefault); if (d) sel.value = d.id; }
       }
 
-      function fillTemplateSelect() {
+      function fillTemplateSelect(preferredId) {
         const sel = document.getElementById('tpl-select');
-        const prev = selectedTplId || sel.value;
+        const prev = preferredId !== undefined ? preferredId : (selectedTplId || sel.value);
         sel.innerHTML = '';
         const blank = document.createElement('option');
         blank.value = '';
@@ -523,6 +523,36 @@ export function buildChatTerminalHtml(args: {
           selectedTplId = '';
         }
         loadSelectedTemplate();
+      }
+
+      function collectTemplateDraft() {
+        const id = document.getElementById('tpl-id').value.trim() || undefined;
+        const name = document.getElementById('tpl-name').value.trim();
+        const profileId = document.getElementById('tpl-profile').value;
+        const commands = document.getElementById('tpl-commands').value.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
+        if (!name || !profileId) return null;
+        return { id, name, profileId, commands };
+      }
+
+      function applyTemplateDraftLocally(draft) {
+        const id = draft.id || ('tpl_draft_' + Date.now().toString(36));
+        const next = { id, name: draft.name, profileId: draft.profileId, commands: draft.commands.slice() };
+        const idx = launchTemplates.findIndex((t) => t.id === id);
+        if (idx >= 0) launchTemplates[idx] = next;
+        else launchTemplates.push(next);
+        if (!draft.id) {
+          document.getElementById('tpl-id').value = id;
+          selectedTplId = id;
+        }
+        return next;
+      }
+
+      function flushTemplateDraft() {
+        const draft = collectTemplateDraft();
+        if (!draft) return null;
+        const saved = applyTemplateDraftLocally(draft);
+        vscode.postMessage({ type: 'upsertTemplate', template: { id: saved.id, name: saved.name, profileId: saved.profileId, commands: saved.commands } });
+        return saved;
       }
 
       function loadSelectedTemplate() {
@@ -689,6 +719,7 @@ export function buildChatTerminalHtml(args: {
       }
 
       function hideSettingsPanel() {
+        if (settingsOpen) flushTemplateDraft();
         settingsOpen = false;
         overlay.hidden = true;
         if (cfgTab) cfgTab.classList.remove('active');
@@ -782,6 +813,64 @@ export function buildChatTerminalHtml(args: {
         if (sess) { try { sess.fit.fit(); sess.term.focus(); } catch (_) {} }
       }
 
+      function resolveTerminalShortcut(e, hasSelection) {
+        if (!e || e.type !== 'keydown') return 'pass';
+        const mod = !!(e.ctrlKey || e.metaKey) && !e.altKey;
+        if (!mod) return 'pass';
+        let key = String(e.key || '').toLowerCase();
+        if (key.length !== 1) {
+          const code = String(e.code || '');
+          if (code.startsWith('Key') && code.length === 4) key = code.slice(3).toLowerCase();
+        }
+        if (key === 'c' && !e.shiftKey) {
+          if (hasSelection) return 'copy';
+          if (e.ctrlKey) return 'interrupt';
+          return 'pass';
+        }
+        if (key === 'v' && !e.shiftKey) return 'paste';
+        return 'pass';
+      }
+
+      function pasteIntoSession(id, text) {
+        const sess = sessions.get(id);
+        if (!sess || typeof text !== 'string' || !text) return;
+        try {
+          if (typeof sess.term.paste === 'function') sess.term.paste(text);
+          else vscode.postMessage({ type: 'input', id, data: text });
+        } catch (_) {
+          vscode.postMessage({ type: 'input', id, data: text });
+        }
+        try { sess.term.focus(); } catch (_) {}
+      }
+
+      function bindTerminalShortcuts(term, id, host) {
+        term.attachCustomKeyEventHandler((e) => {
+          const action = resolveTerminalShortcut(e, !!(term.hasSelection && term.hasSelection()));
+          if (action === 'pass') return true;
+          try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+          if (action === 'copy') {
+            const text = term.getSelection ? term.getSelection() : '';
+            if (text) vscode.postMessage({ type: 'clipboardWrite', text });
+            return false;
+          }
+          if (action === 'paste') {
+            vscode.postMessage({ type: 'clipboardPaste', id });
+            return false;
+          }
+          if (action === 'interrupt') {
+            vscode.postMessage({ type: 'input', id, data: String.fromCharCode(0x03) });
+            return false;
+          }
+          return true;
+        });
+        host.addEventListener('paste', (e) => {
+          try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+          const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+          if (text) pasteIntoSession(id, text);
+          else vscode.postMessage({ type: 'clipboardPaste', id });
+        });
+      }
+
       function onSessionCreated(id, title) {
         const host = document.createElement('div'); host.className = 'term-pane'; termHost.appendChild(host);
         const term = new Terminal({
@@ -789,12 +878,24 @@ export function buildChatTerminalHtml(args: {
           fontSize: currentSettings.fontSize,
           cursorBlink: true,
           theme: resolveTheme(currentSettings),
+          rightClickSelectsWord: true,
         });
         const fit = new FitAddon.FitAddon();
         term.loadAddon(fit);
         term.open(host);
         fit.fit();
-        term.onData((data) => vscode.postMessage({ type: 'input', id, data }));
+        term.onData((data) => {
+          vscode.postMessage({ type: 'input', id, data });
+        });
+        bindTerminalShortcuts(term, id, host);
+        host.addEventListener('focusin', () => {
+          vscode.postMessage({ type: 'terminalFocusState', focused: true });
+        });
+        host.addEventListener('focusout', (e) => {
+          const next = e.relatedTarget;
+          if (next && host.contains(next)) return;
+          vscode.postMessage({ type: 'terminalFocusState', focused: false });
+        });
         const tab = document.createElement('div');
         tab.className = 'tab';
         tab.dataset.sessionId = id;
@@ -861,16 +962,24 @@ export function buildChatTerminalHtml(args: {
       document.getElementById('btn-apply').addEventListener('click', () => {
         vscode.postMessage({ type: 'updateSettings', settings: collectForm() });
       });
-      document.getElementById('tpl-select').addEventListener('change', loadSelectedTemplate);
+      document.getElementById('tpl-select').addEventListener('change', () => {
+        const nextId = document.getElementById('tpl-select').value;
+        flushTemplateDraft();
+        fillTemplateSelect(nextId);
+      });
       document.getElementById('btn-tpl-save').addEventListener('click', () => {
-        const id = document.getElementById('tpl-id').value || undefined;
-        const name = document.getElementById('tpl-name').value.trim();
-        const profileId = document.getElementById('tpl-profile').value;
-        const commands = document.getElementById('tpl-commands').value.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
-        if (!name || !profileId) return;
-        vscode.postMessage({ type: 'upsertTemplate', template: { id, name, profileId, commands } });
+        const draft = collectTemplateDraft();
+        let template;
+        if (draft) {
+          const saved = applyTemplateDraftLocally(draft);
+          template = { id: saved.id, name: saved.name, profileId: saved.profileId, commands: saved.commands };
+          fillTemplateSelect(saved.id);
+        }
+        vscode.postMessage({ type: 'commitTemplates', template });
       });
       document.getElementById('btn-tpl-new').addEventListener('click', () => {
+        flushTemplateDraft();
+        fillTemplateSelect('');
         document.getElementById('tpl-select').value = '';
         selectedTplId = '';
         document.getElementById('tpl-id').value = '';
@@ -880,7 +989,9 @@ export function buildChatTerminalHtml(args: {
       });
       document.getElementById('btn-tpl-delete').addEventListener('click', () => {
         const id = document.getElementById('tpl-id').value; if (!id) return;
+        launchTemplates = launchTemplates.filter((t) => t.id !== id);
         vscode.postMessage({ type: 'deleteTemplate', id });
+        fillTemplateSelect('');
       });
       btnAcceptAll.addEventListener('click', () => {
         if (!diffAvailable || !pendingFiles.length) return;
@@ -925,6 +1036,8 @@ export function buildChatTerminalHtml(args: {
           pendingFiles = Array.isArray(msg.files) ? msg.files : [];
           updateAcceptUi();
           if (!pendingMenu.hidden) renderPendingMenu();
+        } else if (msg.type === 'clipboardPasteResult') {
+          pasteIntoSession(msg.id, msg.text || '');
         }
       });
 

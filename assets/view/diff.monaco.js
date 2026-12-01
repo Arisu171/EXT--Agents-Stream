@@ -54,6 +54,8 @@
       groups: [],
       groupWidgets: [],
       decorationIds: [],
+      navigationDecorationIds: [],
+      navigationHighlightTimer: null,
       viewZoneIds: [],
       hoveredGroupIdx: -1,
       toolbarHovered: false,
@@ -474,6 +476,7 @@
       for (let i = 0; i < state.groups.length; i++) {
         const g = state.groups[i];
         if (line >= g.startLine && line <= g.endLine) { return i; }
+        if (g.addedCount === 0 && g.removedCount > 0 && line === g.anchorLine) { return i; }
       }
       return -1;
     }
@@ -641,6 +644,22 @@
       if (target) {
         state.editor.revealLineInCenter(target.anchorLine);
         state.editor.setPosition({ lineNumber: target.anchorLine, column: 1 });
+        setHoveredGroup(state.groups.indexOf(target));
+        if (state.navigationHighlightTimer) { clearTimeout(state.navigationHighlightTimer); }
+        state.navigationDecorationIds = state.editor.deltaDecorations(
+          state.navigationDecorationIds,
+          [{
+            range: new monaco.Range(Math.max(1, target.startLine), 1, Math.max(1, target.endLine), 1),
+            options: {
+              isWholeLine: true,
+              className: 'diff-navigation-highlight',
+            },
+          }],
+        );
+        state.navigationHighlightTimer = setTimeout(() => {
+          state.navigationHighlightTimer = null;
+          state.navigationDecorationIds = state.editor.deltaDecorations(state.navigationDecorationIds, []);
+        }, 500);
       }
     }
 
