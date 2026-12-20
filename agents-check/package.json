@@ -189,8 +189,32 @@
       {
         "command": "agents-check.prevFile",
         "title": "Agents Check: Previous Edited File"
+      },
+      {
+        "command": "agents-check.pendingFiles.viewAsTree",
+        "title": "View as Tree",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "agents-check.pendingFiles.viewAsList",
+        "title": "View as List",
+        "icon": "$(list-flat)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agents-check.pendingFiles.viewAsTree",
+          "when": "view == agents-check.pendingFiles && agents-check.pendingViewMode != tree",
+          "group": "navigation"
+        },
+        {
+          "command": "agents-check.pendingFiles.viewAsList",
+          "when": "view == agents-check.pendingFiles && agents-check.pendingViewMode == tree",
+          "group": "navigation"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "agents-check.startSession",

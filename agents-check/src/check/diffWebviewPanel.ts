@@ -38,6 +38,20 @@ export class DiffEditorProvider implements vscode.CustomTextEditorProvider {
       console.log('[agents-check TIMING ext] +' + (Date.now() - t0) + 'ms ' + label);
     };
     tlog('resolveCustomTextEditor entry');
+    if (!this.diffManager.hasPendingDiff(filePath)) {
+      webviewPanel.webview.html = '<!DOCTYPE html><html lang="en"><body></body></html>';
+      setTimeout(() => {
+        void (async () => {
+          try {
+            await vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');
+          } catch {
+          } finally {
+            webviewPanel.dispose();
+          }
+        })();
+      }, 0);
+      return;
+    }
     const monacoRoot = vscode.Uri.joinPath(this.extensionUri, 'node_modules', 'monaco-editor', 'min');
     const viewRoot = vscode.Uri.joinPath(this.extensionUri, 'assets', 'view');
 

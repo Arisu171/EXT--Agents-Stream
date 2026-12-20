@@ -15,6 +15,9 @@ export class SnapshotStore {
   load(): Map<string, SnapshotState> {
     const saved = this.workspaceState.get<Record<string, string | SnapshotState>>(STATE_KEY, {});
     const result = new Map<string, SnapshotState>();
+    if (!saved || typeof saved !== 'object') {
+      return result;
+    }
     for (const [absPath, savedSnapshot] of Object.entries(saved)) {
       if (!fs.existsSync(absPath)) { continue; }
       result.set(absPath, normalizeSavedSnapshot(savedSnapshot));

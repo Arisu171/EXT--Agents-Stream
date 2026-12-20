@@ -1,3 +1,4 @@
+import * as os from 'os';
 import * as vscode from 'vscode';
 import {
   DEFAULT_BURST_DETECTION_SETTINGS,
@@ -38,6 +39,9 @@ export function buildChatTerminalHtml(args: {
     ...DEFAULT_FILE_LIMIT_SETTINGS,
   };
   const themes = Object.fromEntries(TERMINAL_THEMES.map((t) => [t.id, t.colors]));
+  const isWindows = process.platform === 'win32';
+  const isMac = process.platform === 'darwin';
+  const windowsBuild = isWindows ? Number((os.release().split('.')[2]) || 0) : 0;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -250,6 +254,73 @@ export function buildChatTerminalHtml(args: {
     background-image: none !important;
   }
   .settings-actions .btn-settings:hover { filter: brightness(1.1); }
+
+  #term-context-menu {
+    position: fixed;
+    z-index: 100;
+    min-width: 180px;
+    max-width: calc(100vw - 12px);
+    padding: 4px;
+    box-sizing: border-box;
+    background: var(--vscode-menu-background, var(--vscode-editorWidget-background, var(--vscode-sideBar-background)));
+    color: var(--vscode-menu-foreground, var(--vscode-foreground));
+    border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, rgba(128,128,128,0.35)));
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+    font-family: var(--vscode-font-family);
+    font-size: 13px;
+    user-select: none;
+  }
+  #term-context-menu[hidden] { display: none; }
+  .ctx-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    width: 100%;
+    padding: 5px 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+  .ctx-item:hover:not(:disabled) {
+    background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground, rgba(128,128,128,0.22)));
+    color: var(--vscode-menu-selectionForeground, inherit);
+  }
+  .ctx-item:disabled { opacity: 0.42; cursor: default; }
+  .ctx-item[hidden] { display: none; }
+  .ctx-shortcut { font-size: 11px; opacity: 0.65; }
+  .ctx-sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--vscode-menu-separatorBackground, rgba(128,128,128,0.28));
+  }
+  .ctx-sep[hidden] { display: none; }
+
+  .term-link-tooltip {
+    position: fixed;
+    z-index: 95;
+    max-width: min(440px, calc(100vw - 16px));
+    padding: 4px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+    font-family: var(--vscode-font-family);
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+    background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));
+    border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, rgba(128,128,128,0.35)));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .term-link-tooltip .hint { opacity: 0.72; margin-left: 8px; }
 </style>
 </head>
 <body class="page-terminal">
@@ -275,7 +346,7 @@ export function buildChatTerminalHtml(args: {
     </div>
   </div>
   <div id="content">
-    <div id="term-wrap">
+    <div id="term-wrap" data-vscode-context='{"preventDefaultContextMenuItems": true}'>
       <div id="err"></div>
       <div id="term-host"></div>
       <div id="settings-overlay" hidden>
@@ -329,6 +400,15 @@ export function buildChatTerminalHtml(args: {
       <div id="pending-menu" role="menu" hidden></div>
     </div>
   </div>
+  <div id="term-context-menu" role="menu" hidden>
+    <button id="ctx-open-link" class="ctx-item" type="button" role="menuitem" hidden><span>Open Link</span><span class="ctx-shortcut">${isMac ? '⌘Click' : 'Ctrl+Click'}</span></button>
+    <div id="ctx-link-sep" class="ctx-sep" hidden></div>
+    <button id="ctx-copy" class="ctx-item" type="button" role="menuitem"><span>Copy</span><span class="ctx-shortcut">${isMac ? '⌘C' : 'Ctrl+C'}</span></button>
+    <button id="ctx-paste" class="ctx-item" type="button" role="menuitem"><span>Paste</span><span class="ctx-shortcut">${isMac ? '⌘V' : 'Ctrl+V'}</span></button>
+    <div class="ctx-sep"></div>
+    <button id="ctx-select-all" class="ctx-item" type="button" role="menuitem"><span>Select All</span></button>
+    <button id="ctx-clear" class="ctx-item" type="button" role="menuitem"><span>Clear</span></button>
+  </div>
   <script nonce="${nonce}" src="${xtermJs}"></script>
   <script nonce="${nonce}" src="${fitJs}"></script>
   <script nonce="${nonce}">
@@ -336,6 +416,10 @@ export function buildChatTerminalHtml(args: {
       const vscode = acquireVsCodeApi();
       const DEFAULTS = ${JSON.stringify(defaults)};
       const BUILTIN_THEMES = ${JSON.stringify(themes)};
+      const IS_WINDOWS = ${JSON.stringify(isWindows)};
+      const IS_MAC = ${JSON.stringify(isMac)};
+      const WINDOWS_BUILD = ${JSON.stringify(windowsBuild)};
+      const LINK_HINT = IS_MAC ? 'Cmd+Click to follow link' : 'Ctrl+Click to follow link';
       let currentSettings = JSON.parse(JSON.stringify(DEFAULTS));
       let appliedSettings = JSON.parse(JSON.stringify(DEFAULTS));
       const sessions = new Map();
@@ -357,6 +441,16 @@ export function buildChatTerminalHtml(args: {
       const btnAcceptAll = document.getElementById('btn-accept-all');
       const btnAcceptCombo = document.getElementById('btn-accept-combo');
       const pendingMenu = document.getElementById('pending-menu');
+      const ctxMenu = document.getElementById('term-context-menu');
+      const ctxOpenLink = document.getElementById('ctx-open-link');
+      const ctxLinkSep = document.getElementById('ctx-link-sep');
+      const ctxCopy = document.getElementById('ctx-copy');
+      const ctxPaste = document.getElementById('ctx-paste');
+      const ctxSelectAll = document.getElementById('ctx-select-all');
+      const ctxClear = document.getElementById('ctx-clear');
+      let ctxState = null;
+      let hoveredLink = null;
+      let linkTooltipEl = null;
       if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
 
       function writeTerminalError(id, msg) {
@@ -795,6 +889,8 @@ export function buildChatTerminalHtml(args: {
       }
 
       function activateTab(id) {
+        hideContextMenu();
+        hideLinkTooltip();
         if (id === SETTINGS_ID) {
           openSettings();
           return;
@@ -815,20 +911,106 @@ export function buildChatTerminalHtml(args: {
 
       function resolveTerminalShortcut(e, hasSelection) {
         if (!e || e.type !== 'keydown') return 'pass';
+        let key = String(e.key || '').toLowerCase();
+        if (key.length !== 1) {
+          const code = String(e.code || '');
+          if (code.startsWith('Key') && code.length === 4) key = code.slice(3).toLowerCase();
+          else if (code === 'Insert') key = 'insert';
+        }
+        if (key === 'insert' && !e.altKey && !e.metaKey) {
+          if (e.shiftKey && !e.ctrlKey) return 'paste';
+          if (e.ctrlKey && !e.shiftKey) return hasSelection ? 'copy' : 'noop';
+          return 'pass';
+        }
         const mod = !!(e.ctrlKey || e.metaKey) && !e.altKey;
         if (!mod) return 'pass';
+        if (key === 'c') {
+          if (e.shiftKey) return hasSelection ? 'copy' : 'noop';
+          if (hasSelection) return 'copy';
+          if (e.ctrlKey) return 'interrupt';
+          return 'pass';
+        }
+        if (key === 'v') return 'paste';
+        if (key === 'k' && e.metaKey && !e.ctrlKey && !e.shiftKey) return 'clear';
+        return 'pass';
+      }
+
+      function shouldKeepKeyInTerminal(e) {
+        if (!e || e.type !== 'keydown' || e.altKey) return false;
         let key = String(e.key || '').toLowerCase();
         if (key.length !== 1) {
           const code = String(e.code || '');
           if (code.startsWith('Key') && code.length === 4) key = code.slice(3).toLowerCase();
         }
-        if (key === 'c' && !e.shiftKey) {
-          if (hasSelection) return 'copy';
-          if (e.ctrlKey) return 'interrupt';
-          return 'pass';
+        if (e.ctrlKey && !e.metaKey && e.shiftKey) {
+          return key === 'z' || key === 'c' || key === 'v';
         }
-        if (key === 'v' && !e.shiftKey) return 'paste';
-        return 'pass';
+        if (!e.ctrlKey || e.metaKey || e.shiftKey) return false;
+        if (key.length === 1 && key >= 'a' && key <= 'z') return true;
+        return key === 'backspace' || key === 'delete'
+          || key === 'arrowleft' || key === 'arrowright' || key === 'arrowup' || key === 'arrowdown'
+          || key === 'home' || key === 'end'
+          || key === '[' || key === ']' || key === '\\\\';
+      }
+
+      const NBSP_RE = /\\u00a0/g;
+      const BOX_DRAWING_RE = /[─━│┃┌┐└┘├┤┬┴┼╭╮╯╰═║╔╗╚╝╠╣╦╩╬]/;
+      const PROMPT_PREFIX_RE = /^(?:PS\\s+[A-Za-z]:|[A-Za-z]:\\\\[^>]*>|\\/[^\\s]*\\s*[$#%]|\\$\\s|>\\s)/;
+      const LIST_PREFIX_RE = /^\\s*(?:[-*•]\\s|\\d+[.)]\\s)/;
+      const HARD_END_RE = /[;{}]|=>\\s*$/;
+
+      function isLikelyMarginWrap(currentRaw, nextRaw, cols) {
+        if (cols <= 0) return false;
+        const curTrimmed = currentRaw.replace(/\\s+$/, '');
+        const nextTrimmed = nextRaw.replace(/\\s+$/, '');
+        if (!curTrimmed || !nextTrimmed || curTrimmed.length < cols) return false;
+        if (HARD_END_RE.test(curTrimmed)) return false;
+        if (BOX_DRAWING_RE.test(curTrimmed) || BOX_DRAWING_RE.test(nextTrimmed)) return false;
+        if (PROMPT_PREFIX_RE.test(nextTrimmed) || LIST_PREFIX_RE.test(nextTrimmed)) return false;
+        return true;
+      }
+
+      function extractSelectionText(term) {
+        const pos = term && term.getSelectionPosition ? term.getSelectionPosition() : undefined;
+        if (!pos) return term && term.getSelection ? term.getSelection() : '';
+        let start = pos.start;
+        let end = pos.end;
+        if (start.y > end.y || (start.y === end.y && start.x > end.x)) {
+          const tmp = start; start = end; end = tmp;
+        }
+        if (start.y === end.y && start.x === end.x) return '';
+        const buffer = term.buffer.active;
+        const cols = term.cols || 0;
+        const lines = [];
+        let prevJoined = false;
+        for (let y = start.y; y <= end.y; y++) {
+          const line = buffer.getLine(y);
+          if (!line) continue;
+          const nextLine = y < end.y ? buffer.getLine(y + 1) : undefined;
+          const startCol = y === start.y ? start.x : 0;
+          const endCol = y === end.y ? end.x : undefined;
+          const isFullRowEnd = y < end.y;
+          const nextWrapped = !!(nextLine && nextLine.isWrapped);
+          const rawCurrent = isFullRowEnd ? line.translateToString(false, startCol, endCol) : '';
+          const rawNext = nextLine ? nextLine.translateToString(false) : '';
+          const joinNext = isFullRowEnd && (nextWrapped || (startCol === 0 && isLikelyMarginWrap(rawCurrent, rawNext, cols)));
+          const text = joinNext
+            ? rawCurrent.replace(NBSP_RE, ' ')
+            : line.translateToString(true, startCol, endCol).replace(NBSP_RE, ' ');
+          if (y === start.y) lines.push(text);
+          else if (line.isWrapped || prevJoined) lines[lines.length - 1] += text;
+          else lines.push(text);
+          prevJoined = joinNext && !nextWrapped;
+        }
+        return lines.join('\\n');
+      }
+
+      function copySelectionFromSession(id) {
+        const sess = sessions.get(id);
+        if (!sess || !sess.term.hasSelection()) return '';
+        const text = extractSelectionText(sess.term);
+        if (text) vscode.postMessage({ type: 'clipboardWrite', text });
+        return text;
       }
 
       function pasteIntoSession(id, text) {
@@ -843,14 +1025,219 @@ export function buildChatTerminalHtml(args: {
         try { sess.term.focus(); } catch (_) {}
       }
 
+      const URL_RE = /\\b(?:https?:\\/\\/|mailto:|file:\\/\\/)[^\\s<>"'\`]+/gi;
+      const FILE_PATH_RE = /(?:^|[\\s"'\`([<,=])((?:[A-Za-z]:[\\\\/][^\\s"'\`<>|*?()]+|(?:\\.\\.?[\\\\/]|\\/)[^\\s"'\`<>|*?()]+|[A-Za-z0-9_.-]+(?:[\\\\/][A-Za-z0-9_.-]+)+\\.[A-Za-z0-9]{1,12}|[A-Za-z0-9_.-]+\\.[A-Za-z0-9]{1,12}(?::\\d+(?::\\d+)?|\\(\\d+(?:,\\s*\\d+)?\\)))(?::(\\d+)(?::(\\d+))?|\\((\\d+)(?:,\\s*(\\d+))?\\))?)/g;
+      const TRAILING_PUNCT_RE = /[.,;:!?'"]$/;
+
+      function trimUrlTrailing(raw) {
+        let out = raw;
+        while (out.length > 0) {
+          if (TRAILING_PUNCT_RE.test(out)) { out = out.slice(0, -1); continue; }
+          const last = out[out.length - 1];
+          if (last === ')' || last === ']' || last === '}') {
+            const open = last === ')' ? '(' : last === ']' ? '[' : '{';
+            let opens = 0, closes = 0;
+            for (const ch of out) { if (ch === open) opens++; else if (ch === last) closes++; }
+            if (closes > opens) { out = out.slice(0, -1); continue; }
+          }
+          break;
+        }
+        return out;
+      }
+
+      function parseFileLinkTarget(raw) {
+        let cleaned = String(raw || '').trim().replace(/[.,;]+$/, '');
+        let m = /^(.*?):(\\d+):(\\d+)$/.exec(cleaned);
+        if (m) return { path: m[1], line: Number(m[2]), col: Number(m[3]) };
+        m = /^(.*?):(\\d+)$/.exec(cleaned);
+        if (m) return { path: m[1], line: Number(m[2]) };
+        m = /^(.*?)\\((\\d+),\\s*(\\d+)\\)$/.exec(cleaned);
+        if (m) return { path: m[1], line: Number(m[2]), col: Number(m[3]) };
+        m = /^(.*?)\\((\\d+)\\)$/.exec(cleaned);
+        if (m) return { path: m[1], line: Number(m[2]) };
+        return { path: cleaned.replace(/:$/, '') };
+      }
+
+      function collectLogicalLine(buffer, bufferLineNumber) {
+        const rowIndex = bufferLineNumber - 1;
+        if (rowIndex < 0 || rowIndex >= buffer.length) return undefined;
+        let startY = rowIndex;
+        while (startY > 0) {
+          const line = buffer.getLine(startY);
+          if (!line || !line.isWrapped) break;
+          startY--;
+        }
+        let endY = rowIndex;
+        while (endY + 1 < buffer.length) {
+          const next = buffer.getLine(endY + 1);
+          if (!next || !next.isWrapped) break;
+          endY++;
+        }
+        let text = '';
+        const segments = [];
+        for (let y = startY; y <= endY; y++) {
+          const line = buffer.getLine(y);
+          if (!line) continue;
+          const piece = line.translateToString(y === endY);
+          const startOffset = text.length;
+          text += piece;
+          segments.push({ y, startOffset, endOffset: text.length });
+        }
+        return { text, startY, endY, segments };
+      }
+
+      function detectLinksInText(text) {
+        const links = [];
+        if (!text) return links;
+        const overlaps = (s, e) => links.some((l) => s < l.endIndex && e > l.startIndex);
+        URL_RE.lastIndex = 0;
+        let m;
+        while ((m = URL_RE.exec(text)) !== null) {
+          const trimmed = trimUrlTrailing(m[0]);
+          if (!trimmed) continue;
+          links.push({ kind: 'url', text: trimmed, url: trimmed, startIndex: m.index, endIndex: m.index + trimmed.length });
+        }
+        FILE_PATH_RE.lastIndex = 0;
+        while ((m = FILE_PATH_RE.exec(text)) !== null) {
+          const full = m[0];
+          const token = m[1];
+          if (!token) continue;
+          const startIndex = m.index + full.indexOf(token);
+          const endIndex = startIndex + token.length;
+          if (overlaps(startIndex, endIndex)) continue;
+          if (/^(?:https?|mailto|file):\\/\\//i.test(token)) continue;
+          if (/^\\/[0-9/.-]+$/.test(token) && !/\\.[A-Za-z0-9]{1,12}$/.test(token)) continue;
+          const parsed = parseFileLinkTarget(token);
+          if (!parsed.path || parsed.path === '.' || parsed.path === '..' || parsed.path === '/') continue;
+          links.push({ kind: 'file', text: token, path: parsed.path, line: parsed.line, col: parsed.col, startIndex, endIndex });
+        }
+        links.sort((a, b) => a.startIndex - b.startIndex);
+        return links;
+      }
+
+      function offsetToBufferPos(segments, offset) {
+        for (const seg of segments) {
+          if (offset < seg.endOffset) {
+            return { x: Math.max(1, offset - seg.startOffset + 1), y: seg.y + 1 };
+          }
+        }
+        const last = segments[segments.length - 1];
+        return { x: Math.max(1, (last ? offset - last.startOffset : offset) + 1), y: (last ? last.y : 0) + 1 };
+      }
+
+      function hideLinkTooltip() {
+        if (linkTooltipEl) {
+          linkTooltipEl.remove();
+          linkTooltipEl = null;
+        }
+      }
+
+      function showLinkTooltip(event, label) {
+        hideLinkTooltip();
+        const el = document.createElement('div');
+        el.className = 'term-link-tooltip xterm-hover';
+        const textSpan = document.createElement('span');
+        textSpan.textContent = label;
+        const hintSpan = document.createElement('span');
+        hintSpan.className = 'hint';
+        hintSpan.textContent = LINK_HINT;
+        el.appendChild(textSpan);
+        el.appendChild(hintSpan);
+        document.body.appendChild(el);
+        const x = Math.min(window.innerWidth - el.offsetWidth - 8, Math.max(8, (event ? event.clientX : 12) + 8));
+        const yCandidate = (event ? event.clientY : 24) - el.offsetHeight - 10;
+        const y = yCandidate < 8 ? Math.min(window.innerHeight - el.offsetHeight - 8, (event ? event.clientY : 24) + 16) : yCandidate;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        linkTooltipEl = el;
+      }
+
+      function followLink(link, sessionId) {
+        if (!link) return;
+        if (link.kind === 'url' && link.url) {
+          vscode.postMessage({ type: 'openLink', url: link.url });
+        } else if (link.kind === 'file' && link.path) {
+          vscode.postMessage({ type: 'openTerminalFile', id: sessionId, path: link.path, line: link.line, col: link.col });
+        }
+      }
+
+      function isLinkActivateModifier(event) {
+        return !!(event && (IS_MAC ? event.metaKey : event.ctrlKey));
+      }
+
+      function hideContextMenu() {
+        ctxMenu.hidden = true;
+        ctxState = null;
+      }
+
+      function openContextMenu(event, id) {
+        const sess = sessions.get(id);
+        if (!sess) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeLaunchMenu();
+        closePendingMenu();
+        hideLinkTooltip();
+        const link = hoveredLink && hoveredLink.sessionId === id ? hoveredLink.link : null;
+        const hasSelection = !!sess.term.hasSelection();
+        ctxState = { id, link };
+        ctxOpenLink.hidden = !link;
+        ctxLinkSep.hidden = !link;
+        ctxCopy.disabled = !hasSelection;
+        ctxMenu.hidden = false;
+        const menuW = ctxMenu.offsetWidth || 180;
+        const menuH = ctxMenu.offsetHeight || 140;
+        const left = Math.max(4, Math.min(window.innerWidth - menuW - 4, event.clientX));
+        const top = Math.max(4, Math.min(window.innerHeight - menuH - 4, event.clientY));
+        ctxMenu.style.left = left + 'px';
+        ctxMenu.style.top = top + 'px';
+      }
+
+      function registerTerminalLinks(term, id) {
+        if (typeof term.registerLinkProvider !== 'function') return;
+        term.registerLinkProvider({
+          provideLinks: (bufferLineNumber, callback) => {
+            const logical = collectLogicalLine(term.buffer.active, bufferLineNumber);
+            if (!logical || !logical.text) { callback(undefined); return; }
+            const found = detectLinksInText(logical.text);
+            if (!found.length) { callback(undefined); return; }
+            const items = found.map((link) => ({
+              range: {
+                start: offsetToBufferPos(logical.segments, link.startIndex),
+                end: offsetToBufferPos(logical.segments, link.endIndex - 1),
+              },
+              text: link.text,
+              decorations: { pointerCursor: true, underline: true },
+              activate: (event) => {
+                if (!isLinkActivateModifier(event)) return;
+                followLink(link, id);
+              },
+              hover: (event) => {
+                hoveredLink = { sessionId: id, link };
+                showLinkTooltip(event, link.text);
+              },
+              leave: () => {
+                if (hoveredLink && hoveredLink.sessionId === id && hoveredLink.link === link) hoveredLink = null;
+                hideLinkTooltip();
+              },
+            }));
+            callback(items);
+          },
+        });
+      }
+
       function bindTerminalShortcuts(term, id, host) {
         term.attachCustomKeyEventHandler((e) => {
+          if (!ctxMenu.hidden && e.type === 'keydown' && e.key === 'Escape') {
+            hideContextMenu();
+            try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+            return false;
+          }
           const action = resolveTerminalShortcut(e, !!(term.hasSelection && term.hasSelection()));
           if (action === 'pass') return true;
           try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
           if (action === 'copy') {
-            const text = term.getSelection ? term.getSelection() : '';
-            if (text) vscode.postMessage({ type: 'clipboardWrite', text });
+            copySelectionFromSession(id);
             return false;
           }
           if (action === 'paste') {
@@ -861,29 +1248,89 @@ export function buildChatTerminalHtml(args: {
             vscode.postMessage({ type: 'input', id, data: String.fromCharCode(0x03) });
             return false;
           }
-          return true;
+          if (action === 'clear') {
+            try { term.clear(); } catch (_) {}
+            return false;
+          }
+          return false;
         });
+        host.addEventListener('keydown', (e) => {
+          if (shouldKeepKeyInTerminal(e)) e.stopPropagation();
+        });
+        host.addEventListener('copy', (e) => {
+          if (!term.hasSelection()) return;
+          const text = extractSelectionText(term);
+          if (!text) return;
+          e.preventDefault();
+          e.stopPropagation();
+          try { if (e.clipboardData) e.clipboardData.setData('text/plain', text); } catch (_) {}
+          vscode.postMessage({ type: 'clipboardWrite', text });
+        }, true);
+        host.addEventListener('cut', (e) => {
+          if (!term.hasSelection()) return;
+          const text = extractSelectionText(term);
+          if (!text) return;
+          e.preventDefault();
+          e.stopPropagation();
+          try { if (e.clipboardData) e.clipboardData.setData('text/plain', text); } catch (_) {}
+          vscode.postMessage({ type: 'clipboardWrite', text });
+        }, true);
         host.addEventListener('paste', (e) => {
           try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
           const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
           if (text) pasteIntoSession(id, text);
           else vscode.postMessage({ type: 'clipboardPaste', id });
-        });
+        }, true);
+        host.addEventListener('contextmenu', (e) => openContextMenu(e, id));
+        host.addEventListener('wheel', () => {
+          hideContextMenu();
+          hideLinkTooltip();
+        }, { passive: true });
+      }
+
+      function estimateInitialSize() {
+        const rect = termHost.getBoundingClientRect();
+        const fontSize = Number(currentSettings.fontSize) || 14;
+        const charW = fontSize * 0.6;
+        const lineH = fontSize * 1.25;
+        const cols = rect.width > 40 ? Math.max(20, Math.min(300, Math.floor((rect.width - 16) / charW))) : 80;
+        const rows = rect.height > 40 ? Math.max(5, Math.min(120, Math.floor((rect.height - 16) / lineH))) : 24;
+        return { cols, rows };
       }
 
       function onSessionCreated(id, title) {
         const host = document.createElement('div'); host.className = 'term-pane'; termHost.appendChild(host);
-        const term = new Terminal({
+        const termOptions = {
           fontFamily: currentSettings.fontFamily,
           fontSize: currentSettings.fontSize,
           cursorBlink: true,
           theme: resolveTheme(currentSettings),
-          rightClickSelectsWord: true,
-        });
+          rightClickSelectsWord: false,
+          linkHandler: {
+            allowNonHttpProtocols: true,
+            activate: (event, text) => {
+              if (!isLinkActivateModifier(event)) return;
+              followLink({ kind: 'url', url: text, text }, id);
+            },
+            hover: (event, text) => {
+              const link = { kind: 'url', url: text, text };
+              hoveredLink = { sessionId: id, link };
+              showLinkTooltip(event, text);
+            },
+            leave: () => {
+              hoveredLink = null;
+              hideLinkTooltip();
+            },
+          },
+        };
+        if (IS_WINDOWS && WINDOWS_BUILD > 0) {
+          termOptions.windowsPty = { backend: 'conpty', buildNumber: WINDOWS_BUILD };
+        }
+        const term = new Terminal(termOptions);
         const fit = new FitAddon.FitAddon();
         term.loadAddon(fit);
         term.open(host);
-        fit.fit();
+        registerTerminalLinks(term, id);
         term.onData((data) => {
           vscode.postMessage({ type: 'input', id, data });
         });
@@ -910,7 +1357,12 @@ export function buildChatTerminalHtml(args: {
         sessions.set(id, { id, term, fit, host, tab, titleEl });
         activateTab(id);
         const ro = new ResizeObserver(() => {
-          try { fit.fit(); vscode.postMessage({ type: 'resize', id, cols: term.cols, rows: term.rows }); } catch (_) {}
+          try {
+            if (host.classList.contains('active') && host.clientWidth > 0 && host.clientHeight > 0) {
+              fit.fit();
+              vscode.postMessage({ type: 'resize', id, cols: term.cols, rows: term.rows });
+            }
+          } catch (_) {}
         });
         ro.observe(host);
       }
@@ -935,9 +1387,19 @@ export function buildChatTerminalHtml(args: {
         for (const snap of list || []) {
           onSessionCreated(snap.id, snap.title);
           const sess = sessions.get(snap.id);
+          if (sess && snap.cols && snap.rows) {
+            try { sess.term.resize(snap.cols, snap.rows); } catch (_) {}
+          }
           if (sess && snap.serialized) { try { sess.term.write(snap.serialized); } catch (_) {} }
         }
         if (active && sessions.has(active)) activateTab(active);
+        const cur = sessions.get(activeId);
+        if (cur) {
+          try {
+            cur.fit.fit();
+            vscode.postMessage({ type: 'resize', id: cur.id, cols: cur.term.cols, rows: cur.term.rows });
+          } catch (_) {}
+        }
       }
 
       btnAdd.addEventListener('click', (e) => {
@@ -948,7 +1410,51 @@ export function buildChatTerminalHtml(args: {
         renderLaunchMenu();
         vscode.postMessage({ type: 'requestLaunchMenu' });
       });
+      ctxMenu.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+      ctxOpenLink.addEventListener('click', () => {
+        const st = ctxState;
+        hideContextMenu();
+        if (st && st.link) followLink(st.link, st.id);
+      });
+      ctxCopy.addEventListener('click', () => {
+        const st = ctxState;
+        hideContextMenu();
+        if (!st) return;
+        copySelectionFromSession(st.id);
+        const s = sessions.get(st.id);
+        if (s) try { s.term.focus(); } catch (_) {}
+      });
+      ctxPaste.addEventListener('click', () => {
+        const st = ctxState;
+        hideContextMenu();
+        if (!st) return;
+        vscode.postMessage({ type: 'clipboardPaste', id: st.id });
+      });
+      ctxSelectAll.addEventListener('click', () => {
+        const st = ctxState;
+        hideContextMenu();
+        if (!st) return;
+        const s = sessions.get(st.id);
+        if (s) try { s.term.selectAll(); s.term.focus(); } catch (_) {}
+      });
+      ctxClear.addEventListener('click', () => {
+        const st = ctxState;
+        hideContextMenu();
+        if (!st) return;
+        const s = sessions.get(st.id);
+        if (s) try { s.term.clear(); s.term.focus(); } catch (_) {}
+      });
+      window.addEventListener('resize', () => { hideContextMenu(); hideLinkTooltip(); });
+      window.addEventListener('blur', () => { hideContextMenu(); hideLinkTooltip(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !ctxMenu.hidden) {
+          hideContextMenu();
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
       document.addEventListener('click', (e) => {
+        if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideContextMenu();
         if (!launchMenu.hidden && !launchMenu.contains(e.target) && !btnAdd.contains(e.target)) closeLaunchMenu();
         if (!pendingMenu.hidden && !pendingMenu.contains(e.target) && !btnAcceptCombo.contains(e.target) && !btnAcceptAll.contains(e.target)) {
           closePendingMenu();
@@ -1043,7 +1549,8 @@ export function buildChatTerminalHtml(args: {
 
       applySettings(currentSettings);
       updateAcceptUi();
-      vscode.postMessage({ type: 'ready' });
+      const initSize = estimateInitialSize();
+      vscode.postMessage({ type: 'ready', cols: initSize.cols, rows: initSize.rows });
       vscode.postMessage({ type: 'requestLaunchMenu' });
       setInterval(() => {
         if (diffAvailable) vscode.postMessage({ type: 'requestPendingSummaries' });

@@ -89,7 +89,7 @@ async function activateExtension(context: vscode.ExtensionContext): Promise<Agen
     )
   );
 
-  const pendingFilesPanel = new PendingFilesPanel(context.extensionUri, diffManager);
+  const pendingFilesPanel = new PendingFilesPanel(context.extensionUri, diffManager, context.globalState);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       PendingFilesPanel.viewType,
@@ -97,7 +97,9 @@ async function activateExtension(context: vscode.ExtensionContext): Promise<Agen
       { webviewOptions: { retainContextWhenHidden: true } }
     ),
     { dispose: () => pendingFilesPanel.dispose() },
-    diffManager.onDidChangeDiffs(() => pendingFilesPanel.scheduleRefresh())
+    diffManager.onDidChangeDiffs(() => pendingFilesPanel.scheduleRefresh()),
+    vscode.commands.registerCommand('agents-check.pendingFiles.viewAsTree', () => pendingFilesPanel.setViewMode('tree')),
+    vscode.commands.registerCommand('agents-check.pendingFiles.viewAsList', () => pendingFilesPanel.setViewMode('list')),
   );
 
   let activeRunner: IAiRunner | undefined;

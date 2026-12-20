@@ -77,7 +77,7 @@ export const DEFAULT_EXCLUSION_SETTINGS: ExclusionSettings = {
 export const MAX_FILE_LINES_CEILING = 200000;
 
 export type IncomingMessage =
-  | { type: 'ready' }
+  | { type: 'ready'; cols?: number; rows?: number }
   | { type: 'pendingOverlay'; open: boolean }
   | { type: 'openPendingFile'; path: string }
   | { type: 'createSession'; cols: number; rows: number; profileId?: string; templateId?: string }
@@ -103,7 +103,7 @@ export type IncomingMessage =
   | { type: 'activeSession'; id: string }
   | { type: 'viewTooNarrow' }
   | { type: 'openLink'; url: string }
-  | { type: 'openTerminalFile'; path: string; line?: number; col?: number };
+  | { type: 'openTerminalFile'; id?: string; path: string; line?: number; col?: number };
 
 export interface SessionSnapshot {
   id: string;

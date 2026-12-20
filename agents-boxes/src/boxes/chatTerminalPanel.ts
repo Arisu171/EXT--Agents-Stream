@@ -146,7 +146,7 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
     }
     switch (msg.type) {
       case 'ready':
-        await this.restoreSessions();
+        await this.restoreSessions(msg.cols, msg.rows);
         this.postDiffExtensionState();
         await this.postPendingSummaries();
         return;
@@ -185,6 +185,12 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
         this.post({ type: 'clipboardPasteResult', id: msg.id, text: text ?? '' });
         return;
       }
+      case 'openLink':
+        await this.openExternalLink(msg.url);
+        return;
+      case 'openTerminalFile':
+        await this.openTerminalFileLink(msg.path, msg.line, msg.col, msg.id);
+        return;
       case 'resize':
         this.sessions.resize(msg.id, msg.cols, msg.rows);
         return;
@@ -373,9 +379,87 @@ export class ChatTerminalPanel implements vscode.WebviewViewProvider {
     }
   }
 
-  private async restoreSessions(): Promise<void> {
+  private async openExternalLink(rawUrl: string): Promise<void> {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+      return;
+    }
+    let uri: vscode.Uri;
+    try {
+      uri = vscode.Uri.parse(rawUrl.trim(), true);
+    } catch {
+      return;
+    }
+    const scheme = uri.scheme.toLowerCase();
+    if (scheme === 'file') {
+      await this.openUriInEditor(uri);
+      return;
+    }
+    if (scheme !== 'http' && scheme !== 'https' && scheme !== 'mailto') {
+      return;
+    }
+    await vscode.env.openExternal(uri);
+  }
+
+  private async openTerminalFileLink(
+    rawPath: string,
+    line?: number,
+    col?: number,
+    sessionId?: string,
+  ): Promise<void> {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) {
+      return;
+    }
+    const cleaned = rawPath.trim().replace(/^["']|["']$/g, '');
+    const candidates: string[] = [];
+    if (isAbsoluteFsPath(cleaned)) {
+      candidates.push(cleaned);
+    } else {
+      const cwd = this.sessions.getCwd(sessionId);
+      if (cwd && isAbsoluteFsPath(cwd)) {
+        candidates.push(path.resolve(cwd, cleaned));
+      }
+      for (const folder of vscode.workspace.workspaceFolders ?? []) {
+        const resolved = path.resolve(folder.uri.fsPath, cleaned);
+        if (!candidates.includes(resolved)) {
+          candidates.push(resolved);
+        }
+      }
+    }
+
+    for (const candidate of candidates) {
+      const uri = vscode.Uri.file(candidate);
+      try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        if ((stat.type & vscode.FileType.Directory) !== 0) {
+          await vscode.commands.executeCommand('revealInExplorer', uri);
+          return;
+        }
+        await this.openUriInEditor(uri, line, col);
+        return;
+      } catch {
+      }
+    }
+    void vscode.window.showWarningMessage(`Could not find file: ${cleaned}`);
+  }
+
+  private async openUriInEditor(uri: vscode.Uri, line?: number, col?: number): Promise<void> {
+    const showOptions: vscode.TextDocumentShowOptions = { preview: false };
+    if (typeof line === 'number' && Number.isFinite(line) && line >= 1) {
+      const zeroLine = Math.floor(line) - 1;
+      const zeroCol = typeof col === 'number' && Number.isFinite(col) && col >= 1
+        ? Math.floor(col) - 1
+        : 0;
+      const pos = new vscode.Position(zeroLine, zeroCol);
+      showOptions.selection = new vscode.Range(pos, pos);
+    }
+    await vscode.window.showTextDocument(uri, showOptions);
+  }
+
+  private async restoreSessions(cols?: number, rows?: number): Promise<void> {
     if (this.sessions.size === 0) {
-      this.sessions.create({ cols: 80, rows: 24 });
+      const safeCols = typeof cols === 'number' && Number.isFinite(cols) && cols >= 20 ? Math.floor(cols) : 80;
+      const safeRows = typeof rows === 'number' && Number.isFinite(rows) && rows >= 5 ? Math.floor(rows) : 24;
+      this.sessions.create({ cols: safeCols, rows: safeRows });
       return;
     }
     this.restoreQueue = [];

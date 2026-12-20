@@ -70,6 +70,14 @@ export class TerminalSessionStore implements vscode.Disposable {
     return this.sessions.get(this.activeId)?.cwd;
   }
 
+  getCwd(id?: string): string | undefined {
+    const targetId = id && this.sessions.has(id) ? id : this.activeId;
+    if (!targetId) {
+      return undefined;
+    }
+    return this.sessions.get(targetId)?.cwd;
+  }
+
   create(options: CreateSessionOptions): string {
     this.nextSessionNum += 1;
     const id = `s${this.nextSessionNum}`;

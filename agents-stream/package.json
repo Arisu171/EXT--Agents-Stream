@@ -222,8 +222,32 @@
       {
         "command": "agents-boxes.focusTerminal",
         "title": "Agents Boxes: Focus Terminal"
+      },
+      {
+        "command": "agents-check.pendingFiles.viewAsTree",
+        "title": "View as Tree",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "agents-check.pendingFiles.viewAsList",
+        "title": "View as List",
+        "icon": "$(list-flat)"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agents-check.pendingFiles.viewAsTree",
+          "when": "view == agents-check.pendingFiles && agents-check.pendingViewMode != tree",
+          "group": "navigation"
+        },
+        {
+          "command": "agents-check.pendingFiles.viewAsList",
+          "when": "view == agents-check.pendingFiles && agents-check.pendingViewMode == tree",
+          "group": "navigation"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "agents-check.startSession",
@@ -277,7 +301,6 @@
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^3.7.1",
-    "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
   },
   "dependencies": {
