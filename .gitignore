@@ -16,5 +16,9 @@ dist/
 out/
 bin/
 
+# Temporaries
+temp/
+*.tmp
+
 # Secrets
 .env

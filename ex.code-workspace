@@ -1,16 +1,20 @@
 {
   "folders": [
     {
-      "name": "agents-stream",
-      "path": "agents-stream"
+      "name": "easier-codex",
+      "path": "easier-codex"
     },
     {
-      "name": "agents-check",
-      "path": "agents-check"
+      "name": "code-checkex",
+      "path": "code-checkex"
     },
     {
-      "name": "agents-boxes",
-      "path": "agents-boxes"
+      "name": "codex-agents",
+      "path": "codex-agents"
+    },
+    {
+      "name": "code-explore",
+      "path": "code-explore"
     },
     {
       "name": "assets",
@@ -22,28 +26,36 @@
     "version": "0.2.0",
     "configurations": [
       {
-        "name": "Run Agents Stream",
+        "name": "Run Easier Codex",
         "type": "extensionHost",
         "request": "launch",
         "args": [
-          "--extensionDevelopmentPath=${workspaceFolder:agents-stream}"
+          "--extensionDevelopmentPath=${workspaceFolder:easier-codex}"
         ],
-        "preLaunchTask": "Agents Stream: compile"
+        "preLaunchTask": "Easier Codex: compile"
       },
       {
         "name": "Run Diff Extension (Check only)",
         "type": "extensionHost",
         "request": "launch",
         "args": [
-          "--extensionDevelopmentPath=${workspaceFolder:agents-check}"
+          "--extensionDevelopmentPath=${workspaceFolder:code-checkex}"
         ]
       },
       {
-        "name": "Run Chat Extension (Boxes only)",
+        "name": "Run Chat Extension (Agents only)",
         "type": "extensionHost",
         "request": "launch",
         "args": [
-          "--extensionDevelopmentPath=${workspaceFolder:agents-boxes}"
+          "--extensionDevelopmentPath=${workspaceFolder:codex-agents}"
+        ]
+      },
+      {
+        "name": "Run Explore Extension (Explore only)",
+        "type": "extensionHost",
+        "request": "launch",
+        "args": [
+          "--extensionDevelopmentPath=${workspaceFolder:code-explore}"
         ]
       }
     ]
@@ -52,11 +64,11 @@
     "version": "2.0.0",
     "tasks": [
       {
-        "label": "Agents Stream: compile",
+        "label": "Easier Codex: compile",
         "type": "shell",
         "command": "npm run compile",
         "options": {
-          "cwd": "${workspaceFolder:agents-stream}"
+          "cwd": "${workspaceFolder:easier-codex}"
         },
         "group": {
           "kind": "build",

@@ -1,5 +1,5 @@
 /**
- * Package agents-stream into repo-root build/*.vsix.
+ * Package easier-codex into repo-root build/*.vsix.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const monoRoot = path.resolve(__dirname, '../..');
-const streamRoot = path.join(monoRoot, 'agents-stream');
+const shellRoot = path.join(monoRoot, 'easier-codex');
 const buildDir = path.join(monoRoot, 'build');
 
-const pkg = JSON.parse(fs.readFileSync(path.join(streamRoot, 'package.json'), 'utf8'));
+const pkg = JSON.parse(fs.readFileSync(path.join(shellRoot, 'package.json'), 'utf8'));
 const outFile = path.join(buildDir, `${pkg.name}-${pkg.version}.vsix`);
 
 fs.mkdirSync(buildDir, { recursive: true });
@@ -52,9 +52,9 @@ if (!npmCli) {
   }
 }
 
-console.log(`[package] ${streamRoot}: ${exe} ${spawnArgs.join(' ')}`);
+console.log(`[package] ${shellRoot}: ${exe} ${spawnArgs.join(' ')}`);
 const result = spawnSync(exe, spawnArgs, {
-  cwd: streamRoot,
+  cwd: shellRoot,
   stdio: 'inherit',
 });
 

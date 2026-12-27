@@ -1,0 +1,93 @@
+{
+  "name": "codex-agents",
+  "displayName": "Codex Agents",
+  "description": "Run AI CLIs in an embedded multi-tab terminal inside the editor.",
+  "version": "0.1.0",
+  "publisher": "orias",
+  "author": {
+    "name": "orias",
+    "email": "alongworkez@gmail.com"
+  },
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Codex Agents",
+      "properties": {
+        "codex-agents.preventAltMenuFocus": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep focus in the terminal after Alt+Tab by setting window.customMenuBarAltFocus to false."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codex-agents",
+          "title": "Codex Agents",
+          "icon": "assets/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "codex-agents": [
+        {
+          "id": "codex-agents.terminal",
+          "name": "Chat",
+          "type": "webview",
+          "icon": "assets/icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "codex-agents.focusTerminal",
+        "title": "Codex Agents: Focus Terminal"
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "command": "-undo",
+        "when": "codex-agents.terminalFocus"
+      },
+      {
+        "key": "ctrl+shift+z",
+        "mac": "cmd+shift+z",
+        "command": "-redo",
+        "when": "codex-agents.terminalFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "precompile": "node ../assets/tools/sync-assets.mjs",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.7.1",
+    "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.2.0-beta.13"
+  }
+}

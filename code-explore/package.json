@@ -1,0 +1,255 @@
+{
+  "name": "code-explore",
+  "displayName": "Code Explore",
+  "description": "Run .exe files, compress files, and extract archives directly from the explorer.",
+  "version": "1.2.1",
+  "publisher": "orias",
+  "author": {
+    "name": "orias",
+    "email": "alongworkez@gmail.com"
+  },
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "exe",
+    "executable",
+    "compress",
+    "extract",
+    "archive",
+    "zip",
+    "7z",
+    "rar",
+    "tar"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Code Explore",
+      "properties": {
+        "code-explore.runInFileDirectory": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run executables with the CWD set to the directory they are located in."
+        },
+        "code-explore.clearTerminal": {
+          "type": "boolean",
+          "default": false,
+          "description": "Clear the terminal before each exe execution."
+        },
+        "code-explore.compatibilityLayer": {
+          "type": "string",
+          "default": "wine",
+          "description": "Compatibility layer to use on non-Windows platforms."
+        },
+        "code-explore.tarPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to the tar executable used to compress and extract files. bsdtar is required for zip, 7z, and rar files. Leave empty to detect it automatically."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "code-explore.run",
+        "title": "Run Executable",
+        "category": "Code Explore",
+        "icon": "assets/icon.svg"
+      },
+      {
+        "command": "code-explore.runWithArgs",
+        "title": "Run Executable With Arguments",
+        "category": "Code Explore",
+        "icon": "assets/icon.svg"
+      },
+      {
+        "command": "code-explore.compress",
+        "title": "Compress to Zip",
+        "category": "Code Explore",
+        "icon": "$(file-zip)"
+      },
+      {
+        "command": "code-explore.compressAs",
+        "title": "Compress As...",
+        "category": "Code Explore",
+        "icon": "$(file-zip)"
+      },
+      {
+        "command": "code-explore.extract",
+        "title": "Extract Archive",
+        "category": "Code Explore",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "code-explore.extractTo",
+        "title": "Extract Archive To...",
+        "category": "Code Explore",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "code-explore.sendToAgents",
+        "title": "Send to Codex Agents",
+        "category": "Code Explore",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "code-explore.openInAgents",
+        "title": "Open in Codex Agents",
+        "category": "Code Explore",
+        "icon": "$(terminal)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "code-explore.run",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.runWithArgs",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.compress",
+          "when": "resourceScheme == file && !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i)"
+        },
+        {
+          "command": "code-explore.compressAs",
+          "when": "resourceScheme == file && !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i)"
+        },
+        {
+          "command": "code-explore.extract",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        },
+        {
+          "command": "code-explore.extractTo",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        },
+        {
+          "command": "code-explore.sendToAgents",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "code-explore.openInAgents",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "code-explore.run",
+          "alt": "code-explore.runWithArgs",
+          "group": "navigation",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.compress",
+          "alt": "code-explore.compressAs",
+          "group": "navigation",
+          "when": "resourceScheme == file && !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i)"
+        },
+        {
+          "command": "code-explore.extract",
+          "alt": "code-explore.extractTo",
+          "group": "navigation",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "code-explore.run",
+          "alt": "code-explore.runWithArgs",
+          "group": "navigation",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.compress",
+          "alt": "code-explore.compressAs",
+          "group": "navigation",
+          "when": "resourceScheme == file && !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i)"
+        },
+        {
+          "command": "code-explore.extract",
+          "alt": "code-explore.extractTo",
+          "group": "navigation",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        },
+        {
+          "command": "code-explore.sendToAgents",
+          "group": "navigation",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "code-explore.run",
+          "alt": "code-explore.runWithArgs",
+          "group": "navigation",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.compress",
+          "alt": "code-explore.compressAs",
+          "group": "navigation",
+          "when": "resourceScheme == file && (listMultiSelection || !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i))"
+        },
+        {
+          "command": "code-explore.extract",
+          "alt": "code-explore.extractTo",
+          "group": "navigation",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        },
+        {
+          "command": "code-explore.sendToAgents",
+          "group": "navigation",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "code-explore.openInAgents",
+          "group": "navigation",
+          "when": "resourceScheme == file && explorerResourceIsFolder && !listMultiSelection"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "code-explore.run",
+          "alt": "code-explore.runWithArgs",
+          "group": "navigation",
+          "when": "resourceExtname == .exe"
+        },
+        {
+          "command": "code-explore.compress",
+          "alt": "code-explore.compressAs",
+          "group": "navigation",
+          "when": "resourceScheme == file && !(resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i)"
+        },
+        {
+          "command": "code-explore.extract",
+          "alt": "code-explore.extractTo",
+          "group": "navigation",
+          "when": "resourceScheme == file && resourceFilename =~ /\\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\\.(gz|bz2|xz|zst))$/i"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "precompile": "node ../assets/tools/sync-assets.mjs",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.7.1",
+    "typescript": "^5.4.0"
+  }
+}

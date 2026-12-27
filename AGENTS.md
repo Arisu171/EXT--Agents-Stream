@@ -2,11 +2,12 @@
 
 ## Purpose
 
-Agents Stream is a local VS Code / Cursor extension monorepo:
+Easier Codex is a local VS Code / Cursor extension monorepo:
 
-- `agents-check/`: diff review (Monaco, watcher, snapshots)
-- `agents-boxes/`: embedded terminal / chat (xterm, node-pty)
-- `agents-stream/`: one shippable extension (`orias.agents-stream`)
+- `code-checkex/`: diff review (Monaco, watcher, snapshots)
+- `codex-agents/`: embedded terminal / chat (xterm, node-pty)
+- `code-explore/`: run executables, compress and extract archives
+- `easier-codex/`: one shippable extension (`orias.easier-codex`)
 - `assets/`: shared icons, media, style, view scripts, and tools
 - `public/`: end-user setup guide
 
@@ -23,10 +24,10 @@ Agents Stream is a local VS Code / Cursor extension monorepo:
 Link `assets/` first (see `public/GUIDE.md`), then:
 
 ```bash
-cd agents-stream && npm install && npm run compile
+cd easier-codex && npm install && npm run compile
 ```
 
-Package: `cd agents-stream && npm run package` writes `build/*.vsix`.
+Package: `cd easier-codex && npm run package` writes `build/*.vsix`.
 
 ## Safety
 

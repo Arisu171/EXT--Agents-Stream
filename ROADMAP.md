@@ -4,7 +4,7 @@ Status is local-only (no public marketplace publish yet). Order may change.
 
 ## Now
 
-- [x] Unified Agents Stream shell (Check + Boxes)
+- [x] Unified Easier Codex shell (Check + Agents + Explore)
 - [x] Shared `assets/` tree with package junctions
 - [x] MIT license and copyright (orias)
 - [x] Atomic extension icon
@@ -17,7 +17,7 @@ Status is local-only (no public marketplace publish yet). Order may change.
 - [ ] Bundle or document native dependency rebuild (`node-pty` / Electron ABI)
 - [ ] Optional: include required `node_modules` slices in `.vsix` without `--no-dependencies` gaps
 - [ ] Tighten `.vscodeignore` (drop debug `.vscode/` from package)
-- [ ] User-facing settings pass: Check file rules + Boxes profiles in one settings story
+- [ ] User-facing settings pass: Check file rules + Agents profiles in one settings story
 - [ ] Windows / macOS / Linux terminal profile verification matrix
 
 ## Later
@@ -31,4 +31,4 @@ Status is local-only (no public marketplace publish yet). Order may change.
 
 - Cloud backend or account system
 - Replacing VS Code native SCM diff for human edits
-- Shipping separate Check and Boxes `.vsix` as the primary distribution (unified Stream is primary)
+- Shipping separate Check, Agents, and Explore `.vsix` as the primary distribution (unified Easier Codex is primary)

@@ -1,5 +1,6 @@
 /**
- * Compile Check + Boxes + shell, stage out/, then sync assets links.
+ * Compile Check + Agents + Explore + shell, stage out/, then sync assets links.
+ * Notice: Every out/ is emptied first, or the output of deleted sources would still be packaged.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,9 +10,12 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot = path.resolve(__dirname, '..');
 const monoRoot = path.resolve(assetsRoot, '..');
-const streamRoot = path.join(monoRoot, 'agents-stream');
-const checkRoot = path.join(monoRoot, 'agents-check');
-const boxesRoot = path.join(monoRoot, 'agents-boxes');
+const shellRoot = path.join(monoRoot, 'easier-codex');
+const MODULES = [
+  { root: path.join(monoRoot, 'code-checkex'), stage: 'check' },
+  { root: path.join(monoRoot, 'codex-agents'), stage: 'agents' },
+  { root: path.join(monoRoot, 'code-explore'), stage: 'explore' },
+];
 
 function run(cwd, command, args) {
   let exe = command;
@@ -49,26 +53,27 @@ function copyDir(src, dest) {
 }
 
 function main() {
-  if (!fs.existsSync(checkRoot) || !fs.existsSync(boxesRoot)) {
-    console.error('[assemble] agents-check / agents-boxes not found next to agents-stream');
+  const missing = MODULES.filter(({ root }) => !fs.existsSync(root)).map(({ root }) => path.basename(root));
+  if (missing.length > 0) {
+    console.error(`[assemble] ${missing.join(' / ')} not found next to easier-codex`);
     process.exit(1);
   }
 
-  run(checkRoot, 'npm', ['run', 'compile']);
-  run(boxesRoot, 'npm', ['run', 'compile']);
-  run(streamRoot, 'npm', ['run', 'compile:shell']);
+  for (const { root } of MODULES) {
+    rmrf(path.join(root, 'out'));
+    run(root, 'npm', ['run', 'compile']);
+  }
+  const outDir = path.join(shellRoot, 'out');
+  rmrf(outDir);
+  run(shellRoot, 'npm', ['run', 'compile:shell']);
 
-  const outDir = path.join(streamRoot, 'out');
-  const checkOut = path.join(outDir, 'check');
-  const boxesOut = path.join(outDir, 'boxes');
-  rmrf(checkOut);
-  rmrf(boxesOut);
-  copyDir(path.join(checkRoot, 'out'), checkOut);
-  copyDir(path.join(boxesRoot, 'out'), boxesOut);
+  for (const { root, stage } of MODULES) {
+    copyDir(path.join(root, 'out'), path.join(outDir, stage));
+  }
 
   run(monoRoot, 'node', [path.join(__dirname, 'sync-assets.mjs')]);
 
-  console.log('[assemble] staged out/check, out/boxes; assets/ linked');
+  console.log(`[assemble] staged ${MODULES.map(({ stage }) => `out/${stage}`).join(', ')}; assets/ linked`);
 }
 
 main();

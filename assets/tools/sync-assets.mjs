@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot = path.resolve(__dirname, '..');
 const monoRoot = path.resolve(assetsRoot, '..');
 
-const PACKAGES = ['agents-check', 'agents-boxes', 'agents-stream'];
+const PACKAGES = ['code-checkex', 'codex-agents', 'code-explore', 'easier-codex'];
 
 function rmrf(target) {
   fs.rmSync(target, { recursive: true, force: true });
@@ -90,7 +90,7 @@ function main() {
   }
 
   ensureHardLink(
-    path.join(monoRoot, 'agents-stream', 'README.md'),
+    path.join(monoRoot, 'easier-codex', 'README.md'),
     path.join(monoRoot, 'README.md'),
   );
 

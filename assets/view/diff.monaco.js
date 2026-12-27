@@ -4,12 +4,26 @@
   const T0 = performance.now();
   const tlog = (label) => {
     const ms = (performance.now() - T0).toFixed(0);
-    console.log('[agents-check TIMING] +' + ms + 'ms ' + label);
+    console.log('[code-checkex TIMING] +' + ms + 'ms ' + label);
   };
   tlog('script start');
 
   const vscodeApi = acquireVsCodeApi();
   const monacoBase = window.__MONACO_BASE__;
+  let monacoReady = false;
+  let dispatchMessage = null;
+  const pendingMessages = [];
+  const IME_KEY_CODE = 229;
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg) { return; }
+    if (monacoReady && dispatchMessage) {
+      dispatchMessage(msg);
+    } else {
+      pendingMessages.push(msg);
+    }
+  });
 
   require.config({ paths: { vs: monacoBase } });
 
@@ -20,29 +34,48 @@
     },
   };
 
-  tlog('require(editor.main) called');
+  tlog('require(edcore.main) called');
   const skeleton = document.getElementById('skeleton');
-  require(['vs/editor/editor.main'], function () {
-    tlog('editor.main loaded');
+  require(['vs/editor/edcore.main', 'vs/basic-languages/monaco.contribution'], function () {
+    tlog('edcore.main loaded');
 
-    if (monaco.languages.typescript) {
-      const diagOff = {
-        noSemanticValidation: true,
-        noSyntaxValidation: true,
-        noSuggestionDiagnostics: true,
-      };
-      monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions(diagOff);
-      monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions(diagOff);
+    function ensureJsonTokenizer() {
+      const registered = monaco.languages.getLanguages().some((lang) => lang.id === 'json');
+      if (registered) { return; }
+      monaco.languages.register({ id: 'json' });
+      monaco.languages.setLanguageConfiguration('json', {
+        comments: { lineComment: '//', blockComment: ['/*', '*/'] },
+        brackets: [['{', '}'], ['[', ']']],
+        autoClosingPairs: [
+          { open: '{', close: '}' },
+          { open: '[', close: ']' },
+          { open: '"', close: '"' },
+        ],
+      });
+      monaco.languages.setMonarchTokensProvider('json', {
+        defaultToken: '',
+        tokenPostfix: '.json',
+        tokenizer: {
+          root: [
+            [/\s+/, 'white'],
+            [/\/\/.*$/, 'comment'],
+            [/\/\*/, 'comment', '@comment'],
+            [/"(?:[^"\\]|\\.)*"(?=\s*:)/, 'string.key.json'],
+            [/"(?:[^"\\]|\\.)*"/, 'string.value.json'],
+            [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, 'number.json'],
+            [/\b(?:true|false|null)\b/, 'keyword.json'],
+            [/[{}[\],:]/, 'delimiter.json'],
+          ],
+          comment: [
+            [/[^/*]+/, 'comment'],
+            [/\*\//, 'comment', '@pop'],
+            [/[/*]/, 'comment'],
+          ],
+        },
+      });
     }
-    if (monaco.languages.css) {
-      const cssOff = { validate: false };
-      monaco.languages.css.cssDefaults.setOptions(cssOff);
-      monaco.languages.css.scssDefaults.setOptions(cssOff);
-      monaco.languages.css.lessDefaults.setOptions(cssOff);
-    }
-    if (monaco.languages.json) {
-      monaco.languages.json.jsonDefaults.setDiagnosticsOptions({ validate: false });
-    }
+
+    ensureJsonTokenizer();
 
     const state = {
       editor: null,
@@ -52,16 +85,29 @@
       currentContent: '',
       hunks: [],
       groups: [],
-      groupWidgets: [],
+      hunkBarWidget: null,
+      hunkBarDom: null,
+      hunkBarHovered: false,
+      repositionRafId: 0,
       decorationIds: [],
       navigationDecorationIds: [],
       navigationHighlightTimer: null,
       viewZoneIds: [],
-      hoveredGroupIdx: -1,
+      barGroupIdx: -1,
+      mouseGroupIdx: -1,
+      caretGroupIdx: -1,
+      caretPlaced: false,
+      mousePoint: null,
+      ignoredMousePoint: null,
+      resolvedGroupIdx: -1,
       toolbarHovered: false,
       didAutoReveal: false,
       currentTheme: null,
+      lastConfigJson: '',
       inFlight: false,
+      undo: {},
+      undoing: false,
+      noteGroup: null,
     };
 
     function getTopLine() {
@@ -83,104 +129,231 @@
     function setInFlight(value) {
       state.inFlight = value;
       document.querySelectorAll('.hunk-btn').forEach((b) => { b.disabled = value; });
-      ['btn-accept-hunk', 'btn-reject-hunk', 'btn-accept-file', 'btn-reject-file'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) { el.disabled = value; }
-      });
+      updateHunkCounter();
     }
 
+    /**
+     * Summary: Resolves the change block that the counter shows and the hunk actions target.
+     * Output: Index into `state.groups`, or -1 when no block is current (shown as 0 / n).
+     * Notice: A block under the mouse overrides the block derived from the text caret.
+     */
     function currentGroupIdx() {
-      if (state.hoveredGroupIdx >= 0 && state.hoveredGroupIdx < state.groups.length) {
-        return state.hoveredGroupIdx;
-      }
-      const pos = state.editor && state.editor.getPosition();
+      return state.mouseGroupIdx !== -1 ? state.mouseGroupIdx : state.caretGroupIdx;
+    }
+
+    /**
+     * Summary: Recomputes the caret block: the last block starting at or before the caret line.
+     * Notice: An unplaced caret has no block. Anchors are clamped to the last line because a deletion at
+     * the end of the file anchors one line past it.
+     */
+    function syncCaretGroup() {
+      const pos = state.caretPlaced && state.editor ? state.editor.getPosition() : null;
+      const lineCount = state.model ? state.model.getLineCount() : 1;
+      let idx = -1;
       if (pos) {
-        const idx = findGroupIdxAtLine(pos.lineNumber);
-        if (idx !== -1) { return idx; }
+        for (let i = 0; i < state.groups.length; i++) {
+          if (Math.min(state.groups[i].anchorLine, lineCount) > pos.lineNumber) { break; }
+          idx = i;
+        }
       }
-      return state.groups.length > 0 ? 0 : -1;
+      state.caretGroupIdx = idx;
+      updateHunkCounter();
+    }
+
+    function setMouseGroup(idx) {
+      if (idx === state.mouseGroupIdx) { return; }
+      state.mouseGroupIdx = idx;
+      updateHunkCounter();
+    }
+
+    /**
+     * Summary: Finds the change block drawn under a viewport point, including its removed lines.
+     * Input: `point` holds client coordinates in CSS pixels.
+     * Output: Index into `state.groups`, or -1 outside every block or over the minimap and scrollbar.
+     * Notice: Uses layout offsets, not Monaco mouse targets, because removed lines are view zones without
+     * a line number and the area below the last line reports that last line.
+     */
+    function findGroupIdxAtPoint(point) {
+      const editorDom = state.editor.getDomNode();
+      if (!editorDom || !state.model) { return -1; }
+      const rect = editorDom.getBoundingClientRect();
+      const layout = state.editor.getLayoutInfo();
+      const contentRight = rect.right - layout.minimap.minimapWidth - layout.verticalScrollbarWidth;
+      if (point.x < rect.left || point.x >= contentRight || point.y < rect.top || point.y >= rect.bottom) {
+        return -1;
+      }
+      const y = point.y - rect.top + state.editor.getScrollTop();
+      const lineHeight = state.editor.getOption(monaco.editor.EditorOption.lineHeight);
+      const lineCount = state.model.getLineCount();
+      for (let i = 0; i < state.groups.length; i++) {
+        const g = state.groups[i];
+        const top = g.modifiedStart > 0
+          ? state.editor.getBottomForLineNumber(Math.min(g.modifiedStart, lineCount))
+          : state.editor.getTopForLineNumber(1, true);
+        if (y < top) { return -1; }
+        const bottom = g.addedCount > 0
+          ? state.editor.getBottomForLineNumber(g.endLine)
+          : top + g.removedCount * lineHeight;
+        if (y < bottom) { return i; }
+      }
+      return -1;
+    }
+
+    function refreshMouseGroup() {
+      if (!state.mousePoint || state.toolbarHovered) {
+        setMouseGroup(-1);
+        return;
+      }
+      setMouseGroup(state.hunkBarHovered ? state.barGroupIdx : findGroupIdxAtPoint(state.mousePoint));
     }
 
     function updateHunkCounter() {
       const el = document.getElementById('hunk-counter');
       if (!el) { return; }
       const total = state.groups.length;
-      if (total === 0) {
-        el.textContent = '0 / 0';
-      } else {
-        const idx = currentGroupIdx();
-        el.textContent = ((idx >= 0 ? idx + 1 : 1) + ' / ' + total);
-      }
+      const current = currentGroupIdx();
+      el.textContent = (current + 1) + ' / ' + total;
       const prev = document.getElementById('btn-prev-hunk');
       const next = document.getElementById('btn-next-hunk');
       const accHunk = document.getElementById('btn-accept-hunk');
       const rejHunk = document.getElementById('btn-reject-hunk');
       const accFile = document.getElementById('btn-accept-file');
       const rejFile = document.getElementById('btn-reject-file');
+      const note = document.getElementById('btn-note-hunk');
       const has = total > 0;
       if (prev) { prev.disabled = !has; }
       if (next) { next.disabled = !has; }
-      if (accHunk) { accHunk.disabled = !has || state.inFlight; }
-      if (rejHunk) { rejHunk.disabled = !has || state.inFlight; }
+      if (accHunk) { accHunk.disabled = current === -1 || state.inFlight; }
+      if (rejHunk) { rejHunk.disabled = current === -1 || state.inFlight; }
       if (accFile) { accFile.disabled = !has || state.inFlight; }
       if (rejFile) { rejFile.disabled = !has || state.inFlight; }
+      if (note) { note.disabled = current === -1; }
+      updateUndoButton('btn-undo-hunk', state.undo.block, 'Undo last change block in ');
+      updateUndoButton('btn-undo-file', state.undo.file, 'Undo last review of ');
+    }
+
+    function updateUndoButton(id, label, prefix) {
+      const button = document.getElementById(id);
+      if (!button) { return; }
+      button.disabled = !label || state.inFlight;
+      button.title = label ? prefix + label : 'Nothing to undo';
     }
 
     const container = document.getElementById('container');
-    tlog('before createEditor');
-    state.editor = monaco.editor.create(container, {
-      readOnly: false,
-      automaticLayout: true,
-      glyphMargin: false,
-      scrollBeyondLastLine: false,
-      renderOverviewRuler: true,
-      minimap: { enabled: true },
-    });
-    tlog('createEditor done');
-
     let suppressEditEvent = false;
     let editDebounce = null;
-    state.editor.onDidChangeModelContent(() => {
-      if (suppressEditEvent) { return; }
-      const value = state.model ? state.model.getValue() : '';
-      state.currentContent = value;
-      if (editDebounce) { clearTimeout(editDebounce); }
-      editDebounce = setTimeout(() => {
-        editDebounce = null;
-        vscodeApi.postMessage({ type: 'editModified', newCurrent: value });
-      }, 200);
-    });
-
     let cursorDebounce = null;
-    state.editor.onDidChangeCursorPosition((e) => {
-      if (cursorDebounce) { clearTimeout(cursorDebounce); }
-      cursorDebounce = setTimeout(() => {
-        cursorDebounce = null;
-        vscodeApi.postMessage({
-          type: 'cursor',
-          line: e.position.lineNumber,
-          column: e.position.column,
-          topLine: getTopLine(),
-        });
-      }, 150);
-    });
 
-    state.editor.onDidScrollChange(() => repositionVisibleBar());
-    state.editor.onDidLayoutChange(() => repositionVisibleBar());
-    state.editor.onMouseMove((e) => {
-      const line = e.target && e.target.position && e.target.position.lineNumber;
-      if (!line) { return; }
-      const idx = findGroupIdxAtLine(line);
-      if (idx !== -1) { setHoveredGroup(idx); }
-    });
-    state.editor.onMouseLeave(() => { updateHoveredGroupFromCursor(); });
-    state.editor.onDidChangeCursorPosition(() => { updateHoveredGroupFromCursor(); });
+    function editorOptionsFromConfig(cfg) {
+      if (!cfg) {
+        return {
+          minimap: { enabled: false },
+        };
+      }
+      return {
+        fontFamily: cfg.fontFamily,
+        fontSize: cfg.fontSize,
+        lineHeight: cfg.lineHeight || undefined,
+        tabSize: cfg.tabSize,
+        insertSpaces: cfg.insertSpaces,
+        wordWrap: cfg.wordWrap,
+        renderWhitespace: cfg.renderWhitespace,
+        minimap: { enabled: Boolean(cfg.minimapEnabled) },
+      };
+    }
+
+    function ensureEditor(initialMsg) {
+      if (state.editor) { return false; }
+      tlog('before createEditor');
+      state.model = monaco.editor.createModel(state.currentContent, initialMsg.language);
+      const opts = Object.assign({
+        model: state.model,
+        readOnly: false,
+        automaticLayout: true,
+        glyphMargin: false,
+        scrollBeyondLastLine: false,
+        renderOverviewRuler: true,
+      }, editorOptionsFromConfig(initialMsg.editorConfig));
+      if (initialMsg.theme) {
+        opts.theme = initialMsg.theme;
+        state.currentTheme = initialMsg.theme;
+      }
+      state.lastConfigJson = initialMsg.editorConfig ? JSON.stringify(initialMsg.editorConfig) : '';
+      state.editor = monaco.editor.create(container, opts);
+      tlog('createEditor done');
+
+      state.editor.onDidChangeModelContent(() => {
+        if (suppressEditEvent) { return; }
+        const value = state.model ? state.model.getValue() : '';
+        state.currentContent = value;
+        if (editDebounce) { clearTimeout(editDebounce); }
+        editDebounce = setTimeout(() => {
+          editDebounce = null;
+          vscodeApi.postMessage({ type: 'editModified', newCurrent: value });
+        }, 200);
+      });
+
+      state.editor.onDidChangeCursorPosition((e) => {
+        if (cursorDebounce) { clearTimeout(cursorDebounce); }
+        cursorDebounce = setTimeout(() => {
+          cursorDebounce = null;
+          vscodeApi.postMessage({
+            type: 'cursor',
+            line: e.position.lineNumber,
+            column: e.position.column,
+            topLine: getTopLine(),
+          });
+        }, 150);
+      });
+
+      state.editor.onDidScrollChange(() => {
+        scheduleRepositionVisibleBar();
+        refreshMouseGroup();
+      });
+      state.editor.onDidLayoutChange(() => scheduleRepositionVisibleBar());
+      state.editor.onMouseMove((e) => {
+        const point = { x: e.event.browserEvent.clientX, y: e.event.browserEvent.clientY };
+        const ignored = state.ignoredMousePoint;
+        if (ignored && ignored.x === point.x && ignored.y === point.y) { return; }
+        state.ignoredMousePoint = null;
+        state.mousePoint = point;
+        refreshMouseGroup();
+        if (state.mouseGroupIdx !== -1) {
+          setBarGroup(state.mouseGroupIdx);
+          return;
+        }
+        const line = e.target && e.target.position && e.target.position.lineNumber;
+        if (!line) { return; }
+        const idx = findGroupIdxAtLine(line);
+        if (idx !== -1) { setBarGroup(idx); }
+      });
+      state.editor.onMouseLeave(() => {
+        state.mousePoint = null;
+        setMouseGroup(-1);
+        if (!state.hunkBarHovered) { updateBarGroupFromCursor(); }
+      });
+      state.editor.onDidChangeCursorPosition(() => {
+        syncCaretGroup();
+        updateBarGroupFromCursor();
+      });
+      state.editor.onDidFocusEditorText(() => {
+        if (state.caretPlaced) { return; }
+        state.caretPlaced = true;
+        syncCaretGroup();
+      });
+
+      initHunkBarWidget();
+      registerActions();
+      return true;
+    }
 
     const toolbar = document.getElementById('toolbar');
     if (toolbar) {
       toolbar.addEventListener('pointerenter', () => {
         state.toolbarHovered = true;
-        setHoveredGroup(-1);
+        state.mousePoint = null;
+        setMouseGroup(-1);
+        setBarGroup(-1);
       });
       toolbar.addEventListener('pointerleave', () => {
         state.toolbarHovered = false;
@@ -188,58 +361,28 @@
       toolbar.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
     }
 
-    registerActions();
-
-    document.getElementById('btn-accept-hunk').addEventListener('click', () => {
-      const idx = currentGroupIdx();
-      if (idx < 0 || !state.groups[idx]) { return; }
-      acceptGroup(state.groups[idx]);
-    });
-    document.getElementById('btn-reject-hunk').addEventListener('click', () => {
-      const idx = currentGroupIdx();
-      if (idx < 0 || !state.groups[idx]) { return; }
-      rejectGroup(state.groups[idx]);
-    });
-    document.getElementById('btn-accept-file').addEventListener('click', () => {
-      if (state.inFlight) { return; }
-      setInFlight(true);
-      flushCursor();
-      vscodeApi.postMessage({ type: 'acceptAll' });
-    });
-    document.getElementById('btn-reject-file').addEventListener('click', () => {
-      if (state.inFlight) { return; }
-      setInFlight(true);
-      flushCursor();
-      vscodeApi.postMessage({ type: 'rejectAll' });
-    });
-    document.getElementById('btn-prev-hunk').addEventListener('click', () => {
-      gotoHunk(-1);
-    });
-    document.getElementById('btn-next-hunk').addEventListener('click', () => {
-      gotoHunk(+1);
-    });
-    document.getElementById('btn-next-file').addEventListener('click', () => {
-      setHoveredGroup(-1);
-      vscodeApi.postMessage({ type: 'nextFile' });
-    });
-    document.getElementById('btn-prev-file').addEventListener('click', () => {
-      setHoveredGroup(-1);
-      vscodeApi.postMessage({ type: 'prevFile' });
-    });
-
-    window.addEventListener('message', (event) => {
-      const msg = event.data;
-      if (!msg) { return; }
+    dispatchMessage = function handleMessage(msg) {
       switch (msg.type) {
         case 'set': applySet(msg); return;
         case 'nav': applyNav(msg.nav); return;
+        case 'reviewNoteResult': if (msg.sent) { closeNote(false); } return;
         case 'theme-change': applyTheme(msg.theme); return;
         case 'config-change':
           applyConfig(msg.editorConfig);
-          if (state.hunks.length > 0) { renderDiffDecorations(); }
+          if (state.editor && state.hunks.length > 0) { renderDiffDecorations(); }
           return;
       }
-    });
+    };
+
+    monacoReady = true;
+    if (window.__INITIAL_SET__) {
+      const initialSet = window.__INITIAL_SET__;
+      window.__INITIAL_SET__ = null;
+      applySet(initialSet);
+    }
+    while (pendingMessages.length > 0) {
+      dispatchMessage(pendingMessages.shift());
+    }
 
     tlog('post ready to extension');
     vscodeApi.postMessage({ type: 'ready' });
@@ -247,6 +390,7 @@
     function applySet(msg) {
       tlog('applySet received hunks=' + (msg.hunks ? msg.hunks.length : 0));
       const isSameFile = state.filePath === msg.filePath;
+      const previousGroups = state.groups;
       state.filePath = msg.filePath;
       state.originalContent = msg.originalContent || '';
       state.currentContent = msg.currentContent || '';
@@ -257,22 +401,29 @@
       applyNav(msg.nav);
       if (skeleton && skeleton.isConnected) { skeleton.remove(); }
 
-      if (msg.theme && msg.theme !== state.currentTheme) {
-        applyTheme(msg.theme);
-      }
-      if (msg.editorConfig) {
-        applyConfig(msg.editorConfig);
-      }
-
       suppressEditEvent = true;
       try {
-        if (!state.model || (!isSameFile)) {
-          if (state.model) { state.model.dispose(); }
-          state.model = monaco.editor.createModel(state.currentContent, msg.language);
-          state.editor.setModel(state.model);
+        const created = ensureEditor(msg);
+        if (created) {
           state.didAutoReveal = false;
-        } else if (state.model.getValue() !== state.currentContent) {
-          state.model.setValue(state.currentContent);
+        } else {
+          if (msg.theme && msg.theme !== state.currentTheme) {
+            applyTheme(msg.theme);
+          }
+          if (msg.editorConfig) {
+            applyConfig(msg.editorConfig);
+          }
+          if (!state.model || !isSameFile) {
+            if (state.model) { state.model.dispose(); }
+            state.model = monaco.editor.createModel(state.currentContent, msg.language);
+            state.caretPlaced = false;
+            state.editor.setModel(state.model);
+            state.didAutoReveal = false;
+          } else if (state.model.getValue() !== state.currentContent) {
+            const caret = state.caretPlaced ? state.editor.getPosition() : null;
+            state.model.setValue(state.currentContent);
+            if (caret) { state.editor.setPosition(caret); }
+          }
         }
       } finally {
         suppressEditEvent = false;
@@ -281,7 +432,8 @@
       renderDiffDecorations();
       renderGroupWidgets();
       maybeAutoReveal();
-      updateHunkCounter();
+      advanceAfterResolve();
+      focusRestoredGroup(previousGroups);
       tlog('applySet render done');
       setInFlight(false);
     }
@@ -295,45 +447,50 @@
       const multi = nav.total > 1;
       prev.disabled = !multi;
       next.disabled = !multi;
+      state.undo = nav.undo || {};
+      updateHunkCounter();
     }
 
     function applyTheme(theme) {
+      if (!theme || theme === state.currentTheme) { return; }
       state.currentTheme = theme;
-      monaco.editor.setTheme(theme);
+      if (state.editor) { monaco.editor.setTheme(theme); }
     }
 
     function applyConfig(cfg) {
       if (!cfg) { return; }
-      state.editor.updateOptions({
-        fontFamily: cfg.fontFamily,
-        fontSize: cfg.fontSize,
-        lineHeight: cfg.lineHeight || undefined,
-        tabSize: cfg.tabSize,
-        insertSpaces: cfg.insertSpaces,
-        wordWrap: cfg.wordWrap,
-        renderWhitespace: cfg.renderWhitespace,
-        minimap: { enabled: cfg.minimapEnabled },
-      });
+      const json = JSON.stringify(cfg);
+      if (json === state.lastConfigJson) { return; }
+      state.lastConfigJson = json;
+      if (state.editor) { state.editor.updateOptions(editorOptionsFromConfig(cfg)); }
     }
 
     function renderDiffDecorations() {
+      const addedOptions = {
+        isWholeLine: true,
+        className: 'diff-added-line',
+        linesDecorationsClassName: 'diff-added-gutter',
+        overviewRuler: {
+          color: 'rgba(46, 160, 67, 0.7)',
+          position: monaco.editor.OverviewRulerLane.Center,
+        },
+      };
       const decorations = [];
       for (const hunk of state.hunks) {
-        for (const added of hunk.addedLines) {
-          const line = added.modifiedLineIndex + 1;
-          decorations.push({
-            range: new monaco.Range(line, 1, line, 1),
-            options: {
-              isWholeLine: true,
-              className: 'diff-added-line',
-              linesDecorationsClassName: 'diff-added-gutter',
-              overviewRuler: {
-                color: 'rgba(46, 160, 67, 0.7)',
-                position: monaco.editor.OverviewRulerLane.Center,
-              },
-            },
-          });
+        if (!hunk.addedLines || hunk.addedLines.length === 0) { continue; }
+        let runStart = hunk.addedLines[0].modifiedLineIndex + 1;
+        let runEnd = runStart;
+        for (let i = 1; i < hunk.addedLines.length; i++) {
+          const line = hunk.addedLines[i].modifiedLineIndex + 1;
+          if (line === runEnd + 1) {
+            runEnd = line;
+          } else {
+            decorations.push({ range: new monaco.Range(runStart, 1, runEnd, 1), options: addedOptions });
+            runStart = line;
+            runEnd = line;
+          }
         }
+        decorations.push({ range: new monaco.Range(runStart, 1, runEnd, 1), options: addedOptions });
       }
       state.decorationIds = state.editor.deltaDecorations(state.decorationIds, decorations);
 
@@ -354,12 +511,7 @@
             dom.style.fontFamily = fontInfo.fontFamily;
           }
           dom.style.tabSize = String(tabSize);
-          for (const removed of hunk.removedLines) {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'diff-removed-line';
-            lineEl.textContent = removed.text;
-            dom.appendChild(lineEl);
-          }
+          dom.textContent = hunk.removedLines.map((r) => r.text).join('\n');
           const after = Math.max(0, hunk.modifiedStart);
           const id = accessor.addZone({
             afterLineNumber: after,
@@ -409,45 +561,117 @@
       return groups;
     }
 
-    function renderGroupWidgets() {
-      for (const w of state.groupWidgets) {
-        state.editor.removeOverlayWidget(w);
-      }
-      state.groupWidgets = [];
-      state.hoveredGroupIdx = -1;
+    document.getElementById('btn-accept-hunk').addEventListener('click', () => {
+      const idx = currentGroupIdx();
+      if (idx < 0 || !state.groups[idx]) { return; }
+      acceptGroup(state.groups[idx]);
+    });
+    document.getElementById('btn-reject-hunk').addEventListener('click', () => {
+      const idx = currentGroupIdx();
+      if (idx < 0 || !state.groups[idx]) { return; }
+      rejectGroup(state.groups[idx]);
+    });
+    document.getElementById('btn-accept-file').addEventListener('click', () => {
+      if (state.inFlight) { return; }
+      setInFlight(true);
+      flushCursor();
+      vscodeApi.postMessage({ type: 'acceptAll' });
+    });
+    document.getElementById('btn-reject-file').addEventListener('click', () => {
+      if (state.inFlight) { return; }
+      setInFlight(true);
+      flushCursor();
+      vscodeApi.postMessage({ type: 'rejectAll' });
+    });
+    document.getElementById('btn-undo-hunk').addEventListener('click', () => requestUndo('undoBlock'));
+    document.getElementById('btn-undo-file').addEventListener('click', () => requestUndo('undoFile'));
+    document.getElementById('btn-note-hunk').addEventListener('click', () => {
+      openNote(state.groups[currentGroupIdx()]);
+    });
 
-      state.groups.forEach((group, idx) => {
-        const dom = makeGroupBar(group, idx);
-        const widget = {
-          _idx: idx,
-          _group: group,
-          _dom: dom,
-          getId: () => 'agents-check.hunkBar.' + idx,
-          getDomNode: () => dom,
-          getPosition: () => null,
-        };
-        state.editor.addOverlayWidget(widget);
-        state.groupWidgets.push(widget);
+    const noteBox = document.getElementById('note-box');
+    const noteText = document.getElementById('note-text');
+    noteBox.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    noteText.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.isComposing || e.keyCode === IME_KEY_CODE) { return; }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeNote(true);
+      } else if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendNote();
+      }
+    });
+
+    document.getElementById('btn-prev-hunk').addEventListener('click', () => {
+      gotoHunk(-1);
+    });
+    document.getElementById('btn-next-hunk').addEventListener('click', () => {
+      gotoHunk(+1);
+    });
+    document.getElementById('btn-next-file').addEventListener('click', () => {
+      setBarGroup(-1);
+      vscodeApi.postMessage({ type: 'nextFile' });
+    });
+    document.getElementById('btn-prev-file').addEventListener('click', () => {
+      setBarGroup(-1);
+      vscodeApi.postMessage({ type: 'prevFile' });
+    });
+
+    function initHunkBarWidget() {
+      if (state.hunkBarWidget || !state.editor) { return; }
+      const dom = makeGroupBar();
+      const widget = {
+        getId: () => 'code-checkex.hunkBar',
+        getDomNode: () => dom,
+        getPosition: () => null,
+      };
+      state.hunkBarDom = dom;
+      state.hunkBarWidget = widget;
+      state.editor.addOverlayWidget(widget);
+    }
+
+    function renderGroupWidgets() {
+      state.barGroupIdx = -1;
+      state.hunkBarHovered = false;
+      if (state.hunkBarDom) {
+        state.hunkBarDom.classList.remove('visible');
+      }
+      syncCaretGroup();
+      updateBarGroupFromCursor();
+      refreshMouseGroup();
+    }
+
+    function scheduleRepositionVisibleBar() {
+      if (state.barGroupIdx < 0 || !state.hunkBarDom) { return; }
+      if (state.repositionRafId) { return; }
+      const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 0);
+      state.repositionRafId = raf(() => {
+        state.repositionRafId = 0;
+        repositionVisibleBar();
       });
-      repositionVisibleBar();
-      updateHoveredGroupFromCursor();
     }
 
     function repositionVisibleBar() {
-      const w = state.groupWidgets[state.hoveredGroupIdx];
-      if (!w) { return; }
+      const group = state.groups[state.barGroupIdx];
+      const dom = state.hunkBarDom;
+      if (!group || !dom || !state.editor) { return; }
+
       const layout = state.editor.getLayoutInfo();
       const minimapW = (layout && layout.minimap && layout.minimap.minimapWidth) || 0;
       const scrollbarW = (layout && layout.verticalScrollbarWidth) || 0;
-      const top = state.editor.getBottomForLineNumber(w._group.endLine) - state.editor.getScrollTop();
-      w._dom.style.top = top + 'px';
-      w._dom.style.right = (minimapW + scrollbarW + 8) + 'px';
+      const rawTop = state.editor.getBottomForLineNumber(group.endLine) - state.editor.getScrollTop();
+      const rightPx = (minimapW + scrollbarW + 8) + 'px';
 
-      const toolbar = document.getElementById('toolbar');
+      dom.style.top = rawTop + 'px';
+      dom.style.right = rightPx;
+
+      const toolbarEl = document.getElementById('toolbar');
       const editorDom = state.editor.getDomNode();
-      if (!toolbar || !editorDom) { return; }
-      const barRect = w._dom.getBoundingClientRect();
-      const toolbarRect = toolbar.getBoundingClientRect();
+      if (!toolbarEl || !editorDom) { return; }
+      const barRect = dom.getBoundingClientRect();
+      const toolbarRect = toolbarEl.getBoundingClientRect();
       const overlaps = barRect.left < toolbarRect.right
         && barRect.right > toolbarRect.left
         && barRect.top < toolbarRect.bottom
@@ -457,18 +681,16 @@
       const editorRect = editorDom.getBoundingClientRect();
       const topAboveToolbar = toolbarRect.top - barRect.height - 6;
       if (topAboveToolbar < editorRect.top + 4) {
-        setHoveredGroup(-1);
+        setBarGroup(-1);
         return;
       }
-      w._dom.style.top = (topAboveToolbar - editorRect.top) + 'px';
+      dom.style.top = (topAboveToolbar - editorRect.top) + 'px';
     }
 
     function maybeAutoReveal() {
       if (state.didAutoReveal || state.groups.length === 0) { return; }
       state.didAutoReveal = true;
-      const line = state.groups[0].anchorLine;
-      state.editor.revealLineInCenter(line);
-      state.editor.setPosition({ lineNumber: line, column: 1 });
+      state.editor.revealLineInCenter(state.groups[0].anchorLine);
     }
 
     function findGroupIdxAtLine(line) {
@@ -481,30 +703,31 @@
       return -1;
     }
 
-    function setHoveredGroup(idx) {
+    function setBarGroup(idx) {
       if (state.toolbarHovered && idx !== -1) { return; }
-      if (idx === state.hoveredGroupIdx) { return; }
-      const prev = state.groupWidgets[state.hoveredGroupIdx];
-      if (prev) { prev.getDomNode().classList.remove('visible'); }
-      state.hoveredGroupIdx = idx;
-      const next = state.groupWidgets[idx];
-      if (next) {
-        next.getDomNode().classList.add('visible');
-        repositionVisibleBar();
+      const nextIdx = (idx >= 0 && idx < state.groups.length) ? idx : -1;
+      if (nextIdx === state.barGroupIdx) { return; }
+      state.barGroupIdx = nextIdx;
+      if (state.hunkBarDom) {
+        if (nextIdx !== -1) {
+          state.hunkBarDom.classList.add('visible');
+          scheduleRepositionVisibleBar();
+        } else {
+          state.hunkBarDom.classList.remove('visible');
+        }
       }
-      updateHunkCounter();
     }
 
-    function updateHoveredGroupFromCursor() {
-      const pos = state.editor.getPosition();
-      setHoveredGroup(pos ? findGroupIdxAtLine(pos.lineNumber) : -1);
+    function updateBarGroupFromCursor() {
+      const pos = state.caretPlaced && state.editor ? state.editor.getPosition() : null;
+      setBarGroup(pos ? findGroupIdxAtLine(pos.lineNumber) : -1);
     }
 
-    function makeGroupBar(group, idx) {
+    function makeGroupBar() {
       const node = document.createElement('div');
       node.className = 'hunk-bar';
-      node.dataset.groupIdx = String(idx);
-      node.addEventListener('mouseenter', () => setHoveredGroup(idx));
+      node.addEventListener('mouseenter', () => { state.hunkBarHovered = true; });
+      node.addEventListener('mouseleave', () => { state.hunkBarHovered = false; });
 
       const acceptBtn = document.createElement('button');
       acceptBtn.className = 'hunk-btn accept';
@@ -513,7 +736,8 @@
       acceptBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); });
       acceptBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        acceptGroup(group);
+        const group = state.groups[state.barGroupIdx];
+        if (group) { acceptGroup(group); }
       });
 
       const rejectBtn = document.createElement('button');
@@ -523,74 +747,151 @@
       rejectBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); });
       rejectBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        rejectGroup(group);
+        const group = state.groups[state.barGroupIdx];
+        if (group) { rejectGroup(group); }
+      });
+
+      const noteBtn = document.createElement('button');
+      noteBtn.className = 'hunk-btn note';
+      noteBtn.textContent = 'Note';
+      noteBtn.title = 'Send a note about this change block to the agent';
+      noteBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); });
+      noteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openNote(state.groups[state.barGroupIdx]);
       });
 
       node.appendChild(acceptBtn);
       node.appendChild(rejectBtn);
+      node.appendChild(noteBtn);
       return node;
     }
 
     function acceptGroup(group) {
       if (state.inFlight) { return; }
       const { newOriginal, newCurrent } = applyAccept(group);
+      state.resolvedGroupIdx = state.groups.indexOf(group);
       setInFlight(true);
+      flushCursor();
       vscodeApi.postMessage({ type: 'acceptHunk', newOriginal, newCurrent });
     }
 
     function rejectGroup(group) {
       if (state.inFlight) { return; }
       const { newOriginal, newCurrent } = applyReject(group);
+      state.resolvedGroupIdx = state.groups.indexOf(group);
       setInFlight(true);
+      flushCursor();
       vscodeApi.postMessage({ type: 'rejectHunk', newOriginal, newCurrent });
+    }
+
+    function requestUndo(type) {
+      if (state.inFlight) { return; }
+      state.undoing = true;
+      setInFlight(true);
+      flushCursor();
+      vscodeApi.postMessage({ type });
+    }
+
+    /**
+     * Summary: After an undo, moves to the first block that was not there before.
+     * Input: `previousGroups` holds the blocks shown before the undo.
+     * Notice: Does nothing when the undo restored another file, since this one did not change.
+     */
+    function focusRestoredGroup(previousGroups) {
+      if (!state.undoing) { return; }
+      state.undoing = false;
+      const signature = (g) => g ? JSON.stringify([g.removedTexts, g.addedTexts]) : '';
+      const idx = state.groups.findIndex((g, i) => signature(g) !== signature(previousGroups[i]));
+      if (idx === -1) { return; }
+      state.editor.revealLineInCenterIfOutsideViewport(state.groups[idx].anchorLine);
+      focusGroup(idx);
+    }
+
+    function openNote(group) {
+      if (!group) { return; }
+      state.noteGroup = group;
+      const name = state.filePath.split(/[\\/]/).pop();
+      const range = noteRange(group);
+      document.getElementById('note-target').textContent = name + ':' + range.startLine
+        + (range.endLine > range.startLine ? '-' + range.endLine : '');
+      noteBox.hidden = false;
+      noteText.focus();
+    }
+
+    /** Notice: A sent note leaves focus alone, or the next Enter would edit this file instead of the prompt. */
+    function closeNote(focusEditor) {
+      noteText.blur();
+      noteBox.hidden = true;
+      noteText.value = '';
+      state.noteGroup = null;
+      if (focusEditor) { state.editor.focus(); }
+    }
+
+    function sendNote() {
+      const note = noteText.value.trim();
+      const group = state.noteGroup;
+      if (!note || !group) { return; }
+      vscodeApi.postMessage(Object.assign({
+        type: 'reviewNote',
+        note,
+        removed: group.removedTexts,
+        added: group.addedTexts,
+      }, noteRange(group)));
+    }
+
+    /** Summary: Lines a note refers to; a pure deletion points at the line it was removed after. */
+    function noteRange(group) {
+      const startLine = Math.max(1, group.startLine);
+      return { startLine, endLine: group.addedCount > 0 ? group.endLine : startLine };
     }
 
     function registerActions() {
       state.editor.addAction({
-        id: 'agents-check.acceptCurrentHunk',
-        label: 'Agents Check: Accept Current Hunk',
+        id: 'code-checkex.acceptCurrentHunk',
+        label: 'Code Checkex: Accept Current Hunk',
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyY],
         run: () => {
-          const g = findGroupAtCursor();
+          const g = state.groups[currentGroupIdx()];
           if (g) { acceptGroup(g); }
         },
       });
       state.editor.addAction({
-        id: 'agents-check.rejectCurrentHunk',
-        label: 'Agents Check: Reject Current Hunk',
+        id: 'code-checkex.rejectCurrentHunk',
+        label: 'Code Checkex: Reject Current Hunk',
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN],
         run: () => {
-          const g = findGroupAtCursor();
+          const g = state.groups[currentGroupIdx()];
           if (g) { rejectGroup(g); }
         },
       });
       state.editor.addAction({
-        id: 'agents-check.nextHunk',
-        label: 'Agents Check: Next Hunk',
+        id: 'code-checkex.nextHunk',
+        label: 'Code Checkex: Next Hunk',
         keybindings: [monaco.KeyCode.F7],
         run: () => gotoHunk(+1),
       });
       state.editor.addAction({
-        id: 'agents-check.prevHunk',
-        label: 'Agents Check: Previous Hunk',
+        id: 'code-checkex.prevHunk',
+        label: 'Code Checkex: Previous Hunk',
         keybindings: [monaco.KeyMod.Shift | monaco.KeyCode.F7],
         run: () => gotoHunk(-1),
       });
       state.editor.addAction({
-        id: 'agents-check.nextFile',
-        label: 'Agents Check: Next File',
+        id: 'code-checkex.nextFile',
+        label: 'Code Checkex: Next File',
         keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyL],
         run: () => vscodeApi.postMessage({ type: 'nextFile' }),
       });
       state.editor.addAction({
-        id: 'agents-check.prevFile',
-        label: 'Agents Check: Previous File',
+        id: 'code-checkex.prevFile',
+        label: 'Code Checkex: Previous File',
         keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyH],
         run: () => vscodeApi.postMessage({ type: 'prevFile' }),
       });
       state.editor.addAction({
-        id: 'agents-check.acceptAll',
-        label: 'Agents Check: Accept All Hunks',
+        id: 'code-checkex.acceptAll',
+        label: 'Code Checkex: Accept All Hunks',
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyY],
         run: () => {
           if (state.inFlight) { return; }
@@ -600,8 +901,8 @@
         },
       });
       state.editor.addAction({
-        id: 'agents-check.save',
-        label: 'Agents Check: Save',
+        id: 'code-checkex.save',
+        label: 'Code Checkex: Save',
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
         run: () => vscodeApi.postMessage({ type: 'save' }),
       });
@@ -613,38 +914,53 @@
       });
     }
 
-    function findGroupAtCursor() {
-      const pos = state.editor.getPosition();
-      if (!pos) { return null; }
-      const idx = findGroupIdxAtLine(pos.lineNumber);
-      if (idx !== -1) { return state.groups[idx]; }
-      let best = null;
-      let bestDist = Infinity;
-      for (const g of state.groups) {
-        const d = Math.abs(pos.lineNumber - g.anchorLine);
-        if (d < bestDist) { best = g; bestDist = d; }
-      }
-      return best;
+    /**
+     * Summary: Moves the caret to the block after or before the current one, wrapping at both ends.
+     * Input: `direction` is +1 for next and -1 for previous.
+     */
+    function gotoHunk(direction) {
+      const total = state.groups.length;
+      if (total === 0) { return; }
+      const current = currentGroupIdx();
+      const targetIdx = direction > 0
+        ? (current + 1) % total
+        : (current <= 0 ? total - 1 : current - 1);
+      state.editor.revealLineInCenter(state.groups[targetIdx].anchorLine);
+      focusGroup(targetIdx);
     }
 
-    function gotoHunk(direction) {
-      if (state.groups.length === 0) { return; }
-      const pos = state.editor.getPosition();
-      const line = pos ? pos.lineNumber : 1;
-      const sorted = state.groups.slice().sort((a, b) => a.anchorLine - b.anchorLine);
-      let target = null;
-      if (direction > 0) {
-        target = sorted.find(g => g.anchorLine > line) || sorted[0];
-      } else {
-        for (let i = sorted.length - 1; i >= 0; i--) {
-          if (sorted[i].anchorLine < line) { target = sorted[i]; break; }
-        }
-        target = target || sorted[sorted.length - 1];
-      }
+    /**
+     * Summary: After a block was accepted or rejected, moves on to the block that took its place.
+     * Notice: Later blocks shift down by one, so the resolved index already names the next block; it wraps
+     * to the first block after the last one. The view scrolls only when the target is off screen.
+     */
+    function advanceAfterResolve() {
+      const resolved = state.resolvedGroupIdx;
+      state.resolvedGroupIdx = -1;
+      if (resolved === -1 || state.groups.length === 0) { return; }
+      const targetIdx = resolved < state.groups.length ? resolved : 0;
+      state.editor.revealLineInCenterIfOutsideViewport(state.groups[targetIdx].anchorLine);
+      focusGroup(targetIdx);
+    }
+
+    /**
+     * Summary: Places the caret on a block, makes it current, and flashes it.
+     * Input: `targetIdx` is an index into `state.groups`.
+     * Notice: The target index is stored explicitly because clamped blocks at the end of the file can share
+     * a caret line. The resting mouse position is ignored until the mouse really moves, since browsers
+     * replay a mouse move after scrolling.
+     */
+    function focusGroup(targetIdx) {
+      const target = state.groups[targetIdx];
       if (target) {
-        state.editor.revealLineInCenter(target.anchorLine);
+        state.ignoredMousePoint = state.mousePoint || state.ignoredMousePoint;
+        state.mousePoint = null;
+        setMouseGroup(-1);
+        state.caretPlaced = true;
         state.editor.setPosition({ lineNumber: target.anchorLine, column: 1 });
-        setHoveredGroup(state.groups.indexOf(target));
+        state.caretGroupIdx = targetIdx;
+        updateHunkCounter();
+        setBarGroup(targetIdx);
         if (state.navigationHighlightTimer) { clearTimeout(state.navigationHighlightTimer); }
         state.navigationDecorationIds = state.editor.deltaDecorations(
           state.navigationDecorationIds,
@@ -681,7 +997,7 @@
       return { newOriginal: state.originalContent, newCurrent };
     }
   }, function (err) {
-    console.error('[agents-check] failed to load Monaco:', err);
+    console.error('[code-checkex] failed to load Monaco:', err);
     if (skeleton) {
       skeleton.classList.add('failed');
       skeleton.querySelector('.sk-error').hidden = false;
