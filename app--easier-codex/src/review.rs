@@ -1,12 +1,15 @@
 use crate::diff::{Block, change_blocks, from_lf, reverse_change, splice, split_lines, to_lf, uses_crlf};
-use crate::store::{Entry, Locked, Snapshot, Store, fingerprint, path_key};
+use crate::store::{Entry, Locked, Snapshot, Stamp, Store, fingerprint, is_under, path_key, stamp};
 use anyhow::{Context, Result, bail};
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const MAX_ACTIONS: usize = 100;
+const MIN_FILES_PER_THREAD: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -20,20 +23,16 @@ enum Kind {
 /// - `write` is present only when the step changed the file: the text before, and after unless it was deleted.
 /// - `resolved` marks the step that removed the file from the pending list.
 /// - Steps of one bulk action share the same `action` number.
+/// - `key` is the identity of `path`.
 #[derive(Clone)]
 struct Step {
     action: u64,
     kind: Kind,
     path: PathBuf,
+    key: String,
     resolved: bool,
     snapshot: Snapshot,
     write: Option<(String, Option<String>)>,
-}
-
-impl Step {
-    fn key(&self) -> String {
-        path_key(&self.path)
-    }
 }
 
 /// Summary: In-memory undo stack for accept and reject, a port of the extension's `reviewHistory.ts`.
@@ -56,16 +55,14 @@ impl History {
     }
 
     fn top(&self, key: &str) -> Option<&Rc<Step>> {
-        self.steps.iter().rev().find(|step| step.key() == key)
+        self.steps.iter().rev().find(|step| step.key == key)
     }
 
     /// Notice: Considers this file and files that left the pending list, never other files still under review.
     fn newest_relevant(&self, key: Option<&str>) -> Option<&Rc<Step>> {
         let mut seen = HashSet::new();
         self.steps.iter().rev().find(|step| {
-            let own = step.key();
-            let is_own = key == Some(own.as_str());
-            seen.insert(own) && (step.resolved || is_own)
+            seen.insert(step.key.as_str()) && (step.resolved || key == Some(step.key.as_str()))
         })
     }
 
@@ -79,11 +76,11 @@ impl History {
     fn file_steps(&self, key: Option<&str>) -> Vec<Rc<Step>> {
         let Some(newest) = self.newest_relevant(key) else { return Vec::new() };
         if newest.kind == Kind::File {
-            let is_top = |step: &Rc<Step>| self.top(&step.key()).is_some_and(|top| Rc::ptr_eq(top, step));
-            return self.steps.iter().rev().filter(|s| s.action == newest.action && is_top(s)).cloned().collect();
+            let mut seen = HashSet::new();
+            let tops = self.steps.iter().rev().filter(|step| seen.insert(step.key.as_str()));
+            return tops.filter(|step| step.action == newest.action).cloned().collect();
         }
-        let newest_key = newest.key();
-        let own = self.steps.iter().rev().filter(|step| step.key() == newest_key);
+        let own = self.steps.iter().rev().filter(|step| step.key == newest.key);
         own.enumerate()
             .take_while(|(i, step)| *i == 0 || !(step.resolved || step.kind == Kind::File))
             .map(|(_, step)| step.clone())
@@ -91,7 +88,8 @@ impl History {
     }
 
     fn remove(&mut self, gone: &[Rc<Step>]) {
-        self.steps.retain(|step| !gone.iter().any(|other| Rc::ptr_eq(other, step)));
+        let gone: HashSet<*const Step> = gone.iter().map(Rc::as_ptr).collect();
+        self.steps.retain(|step| !gone.contains(&Rc::as_ptr(step)));
     }
 }
 
@@ -115,11 +113,24 @@ pub enum UndoScope {
     File,
 }
 
+/// Summary: What the list shows of one store entry, and the stamps of the two files it was computed from.
+/// Notice: `file` is `None` for entries that are not pending below the folder. `compared` is `None` when the file
+/// could not be compared, so it is tried again the next time.
+#[derive(Clone)]
+struct Listed {
+    entry: Stamp,
+    file: Option<PathBuf>,
+    is_new: bool,
+    compared: Option<(Stamp, usize, usize)>,
+}
+
 /// Summary: Accept, reject, and undo for the pending files below one folder.
+/// Notice: `listed` is keyed by entry file name. It keeps `list` fast with thousands of pending files.
 pub struct Review {
     store: std::sync::Arc<Store>,
     root: PathBuf,
     history: History,
+    listed: RefCell<HashMap<OsString, Listed>>,
 }
 
 /// Summary: Reads a file as text.
@@ -154,34 +165,35 @@ fn delete(path: &Path) -> Result<()> {
 
 impl Review {
     pub fn new(store: std::sync::Arc<Store>, root: PathBuf) -> Self {
-        Self { store, root, history: History::default() }
+        Self { store, root, history: History::default(), listed: RefCell::default() }
     }
 
     /// Summary: Lists the pending files, folders first, with their changed line counts.
-    /// Notice: Files whose content is back to the before-image are left out.
+    /// Notice: Files whose content is back to the before-image are left out. Only files that changed since the
+    /// last call are read and compared again.
     pub fn list(&self) -> Result<Vec<FileSummary>> {
-        let pending = self.store.lock()?.pending_under(&self.root);
-        let mut files: Vec<FileSummary> = pending
-            .into_iter()
-            .filter_map(|(path, snapshot)| {
-                let current = to_lf(&read_text(&path).ok()??);
-                let before = to_lf(&snapshot.content);
-                let blocks = change_blocks(&split_lines(&before), &split_lines(&current));
-                if blocks.is_empty() && snapshot.existed {
-                    return None;
-                }
-                let relative = path.strip_prefix(&self.root).map(Path::to_owned).unwrap_or_else(|_| {
-                    path.components().skip(self.root.components().count()).collect()
-                });
-                Some(FileSummary {
-                    relative,
-                    additions: blocks.iter().map(|b| b.added.len()).sum(),
-                    deletions: blocks.iter().map(|b| b.removed.len()).sum(),
-                    is_new: !snapshot.existed,
-                    path,
-                })
-            })
-            .collect();
+        let locked = self.store.lock()?;
+        let entries = locked.entry_stamps();
+        let mut listed = self.listed.borrow_mut();
+        let known = &*listed;
+        let (store, root) = (self.store.as_ref(), self.root.as_path());
+        let current = in_parallel(&entries, |(name, at)| {
+            Some((name.clone(), list_entry(store, root, name, *at, known.get(name))?))
+        });
+        drop(locked);
+        *listed = current.into_iter().flatten().collect();
+
+        let summarize = |found: &Listed| {
+            let (path, (_, additions, deletions)) = (found.file.clone()?, found.compared?);
+            if additions + deletions == 0 && !found.is_new {
+                return None;
+            }
+            let relative = path.strip_prefix(&self.root).map(Path::to_owned).unwrap_or_else(|_| {
+                path.components().skip(self.root.components().count()).collect()
+            });
+            Some(FileSummary { relative, additions, deletions, is_new: found.is_new, path })
+        };
+        let mut files: Vec<FileSummary> = listed.values().filter_map(summarize).collect();
         files.sort_by_cached_key(|file| tree_order(&file.relative));
         Ok(files)
     }
@@ -191,21 +203,34 @@ impl Review {
     }
 
     /// Summary: Accepts files as one undoable action.
+    /// Output: Fails when a file cannot be accepted; the others are accepted and undoable.
     pub fn accept_files(&mut self, paths: &[PathBuf]) -> Result<usize> {
         let locked = self.store.lock()?;
-        let action = self.history.begin();
-        let mut count = 0;
-        for path in paths {
+        let accepted = in_parallel(paths, |path| {
             let mut entry = locked.get(path);
-            let Some(snapshot) = entry.pending.take() else { continue };
+            let Some(snapshot) = entry.pending.take() else { return Ok(None) };
             entry.known = read_text(path)?.map(|text| fingerprint(&text));
             locked.put(&entry)?;
+            Ok(Some((entry, snapshot)))
+        });
+        let action = self.history.begin();
+        let mut count = 0;
+        let mut problem = None;
+        for result in accepted {
+            let (entry, snapshot) = match result {
+                Ok(Some(done)) => done,
+                Ok(None) => continue,
+                Err(err) => {
+                    problem.get_or_insert(err);
+                    continue;
+                }
+            };
             count += 1;
             self.history.steps.push(Rc::new(Step {
-                action, kind: Kind::File, path: entry.path, resolved: true, snapshot, write: None,
+                action, kind: Kind::File, key: path_key(&entry.path), path: entry.path, resolved: true, snapshot, write: None,
             }));
         }
-        Ok(count)
+        problem.map_or(Ok(count), Err)
     }
 
     /// Summary: Rejects files as one undoable action, restoring or deleting them on disk.
@@ -230,7 +255,7 @@ impl Review {
             locked.put(&entry)?;
             count += 1;
             self.history.steps.push(Rc::new(Step {
-                action, kind: Kind::File, path: entry.path, resolved: true, snapshot,
+                action, kind: Kind::File, key: path_key(&entry.path), path: entry.path, resolved: true, snapshot,
                 write: before.map(|before| (before, after)),
             }));
         }
@@ -260,7 +285,7 @@ impl Review {
         locked.put(&entry)?;
         let action = self.history.begin();
         self.history.steps.push(Rc::new(Step {
-            action, kind: Kind::Block, path: entry.path, resolved, snapshot, write: None,
+            action, kind: Kind::Block, key: path_key(&entry.path), path: entry.path, resolved, snapshot, write: None,
         }));
         Ok(resolved)
     }
@@ -290,7 +315,7 @@ impl Review {
         locked.put(&entry)?;
         let action = self.history.begin();
         self.history.steps.push(Rc::new(Step {
-            action, kind: Kind::Block, path: entry.path, resolved, snapshot,
+            action, kind: Kind::Block, key: path_key(&entry.path), path: entry.path, resolved, snapshot,
             write: before.map(|before| (before, after)),
         }));
         Ok(resolved)
@@ -305,7 +330,7 @@ impl Review {
     /// Summary: Names what an undo would restore: a file name, or a file count for a bulk action.
     pub fn undo_label(&self, scope: UndoScope, path: Option<&Path>) -> Option<String> {
         let steps = self.steps_for(scope, path);
-        let files: HashSet<String> = steps.iter().map(|step| step.key()).collect();
+        let files: HashSet<&str> = steps.iter().map(|step| step.key.as_str()).collect();
         if files.len() > 1 { Some(format!("{} files", files.len())) } else { Some(name(&steps.first()?.path)) }
     }
 
@@ -326,24 +351,72 @@ impl Review {
         let locked = self.store.lock()?;
         self.history.remove(&steps);
         let mut done = Undone::default();
+        let mut restored = HashSet::new();
         let mut failed = HashSet::new();
         for step in steps {
-            if failed.contains(&step.key()) {
+            if failed.contains(&step.key) {
                 continue;
             }
             if undo_step(&locked, &step).unwrap_or(false) {
-                if !done.restored.contains(&step.path) {
+                if restored.insert(step.key.clone()) {
                     done.restored.push(step.path.clone());
                 }
             } else {
-                failed.insert(step.key());
+                failed.insert(step.key.clone());
                 done.failed.push(name(&step.path));
             }
         }
-        self.history.steps.retain(|step| !failed.contains(&step.key()));
+        self.history.steps.retain(|step| !failed.contains(&step.key));
         done.restored.sort_by_cached_key(|path| tree_order(path));
         Ok(done)
     }
+}
+
+/// Summary: Runs file work for many items on several threads, keeping the order of the results.
+fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = std::thread::available_parallelism().map_or(4, usize::from).min(8);
+    let size = items.len().div_ceil(workers).max(MIN_FILES_PER_THREAD);
+    if items.len() <= size {
+        return items.iter().map(work).collect();
+    }
+    let work = &work;
+    std::thread::scope(|scope| {
+        let start = |chunk: &'_ [T]| -> Vec<R> { chunk.iter().map(work).collect() };
+        let threads: Vec<_> = items.chunks(size).map(|chunk| scope.spawn(move || start(chunk))).collect();
+        threads.into_iter().flat_map(|thread| thread.join().expect("file worker panicked")).collect()
+    })
+}
+
+/// Summary: Brings one entry of the list up to date.
+/// Input: `old` is the result of the last call, which is kept as long as neither file has a new stamp.
+/// Output: `None` when the entry cannot be read, so it is read again the next time.
+fn list_entry(store: &Store, root: &Path, name: &OsStr, at: Stamp, old: Option<&Listed>) -> Option<Listed> {
+    let old = old.filter(|old| old.entry == at);
+    let mut entry = None;
+    let mut found = match old {
+        Some(old) => old.clone(),
+        None => {
+            let read = store.read_entry(name)?;
+            let is_listed = read.pending.is_some() && is_under(&read.path, root);
+            let file = is_listed.then(|| read.path.clone());
+            let is_new = read.pending.as_ref().is_some_and(|snapshot| !snapshot.existed);
+            entry = Some(read);
+            Listed { entry: at, file, is_new, compared: None }
+        }
+    };
+    let Some(path) = &found.file else { return Some(found) };
+    let on_disk = fs::metadata(path).ok().as_ref().and_then(stamp);
+    if on_disk.is_some() && found.compared.map(|(disk, ..)| disk) == on_disk {
+        return Some(found);
+    }
+    found.compared = on_disk.and_then(|disk| {
+        let snapshot = entry.or_else(|| store.read_entry(name))?.pending?;
+        let current = to_lf(&read_text(path).ok()??);
+        let before = to_lf(&snapshot.content);
+        let blocks = change_blocks(&split_lines(&before), &split_lines(&current));
+        Some((disk, blocks.iter().map(|b| b.added.len()).sum(), blocks.iter().map(|b| b.removed.len()).sum()))
+    });
+    Some(found)
 }
 
 fn undo_step(locked: &Locked, step: &Step) -> Result<bool> {
@@ -540,5 +613,32 @@ mod tests {
         let (current, blocks) = f.blocks(&a);
         f.review.accept_block(&a, &current, &blocks[0]).unwrap();
         assert!(f.review.accept_block(&a, &current, &blocks[0]).is_err());
+    }
+
+    #[test]
+    fn repeated_lists_follow_every_kind_of_change() {
+        let f = Fixture::new("relist");
+        let paths: Vec<PathBuf> = (0..200).map(|i| f.pending(&format!("{i:03}.txt"), BEFORE, CURRENT, true)).collect();
+        let counts = |index: usize| {
+            let files = f.review.list().unwrap();
+            files.iter().find(|file| file.path == paths[index]).map(|file| (file.additions, file.deletions))
+        };
+        assert_eq!((f.names().len(), counts(7)), (200, Some((3, 3))));
+
+        fs::write(&paths[7], CURRENT.replace('A', "2")).unwrap();
+        assert_eq!((counts(7), counts(8)), (Some((2, 2)), Some((3, 3))));
+        fs::write(&paths[7], BEFORE).unwrap();
+        assert_eq!((counts(7), f.names().len()), (None, 199));
+        fs::write(&paths[7], CURRENT).unwrap();
+        fs::remove_file(&paths[8]).unwrap();
+        assert_eq!((counts(7), counts(8)), (Some((3, 3)), None));
+
+        let other = Review::new(f.review.store.clone(), f.root.clone());
+        let before = f.review.store.version();
+        { other }.accept_files(&paths[..5]).unwrap();
+        assert_ne!(f.review.store.version(), before);
+        assert_eq!((counts(4), f.names().len()), (None, 194));
+        f.pending("004.txt", CURRENT, BEFORE, true);
+        assert_eq!(counts(4), Some((3, 3)));
     }
 }

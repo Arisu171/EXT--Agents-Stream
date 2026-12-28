@@ -214,11 +214,19 @@ impl Watch<'_> {
     }
 
     fn drop_stale_pending(&mut self) -> Result<()> {
-        let locked = self.store.lock()?;
-        for (path, snapshot) in locked.pending_under(&self.root) {
+        let is_stale = |path: &Path, snapshot: &Snapshot| {
             let is_same = |text: String| snapshot.existed && to_lf(&text) == to_lf(&snapshot.content);
-            if !path.exists() || fs::read_to_string(&path).is_ok_and(is_same) {
-                let mut entry = locked.get(&path);
+            !path.exists() || fs::read_to_string(path).is_ok_and(is_same)
+        };
+        let mut pending = self.store.lock()?.pending_under(&self.root);
+        pending.retain(|(path, snapshot)| is_stale(path, snapshot));
+        if pending.is_empty() {
+            return Ok(());
+        }
+        let locked = self.store.lock()?;
+        for (path, _) in pending {
+            let mut entry = locked.get(&path);
+            if entry.pending.as_ref().is_some_and(|snapshot| is_stale(&path, snapshot)) {
                 entry.pending = None;
                 locked.put(&entry)?;
             }

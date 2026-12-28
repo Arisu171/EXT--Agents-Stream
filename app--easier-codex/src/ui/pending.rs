@@ -131,7 +131,16 @@ impl Pending {
         }
     }
 
+    /// Summary: Refreshes the list only when a review happened since the last time.
+    /// Notice: Enough for moving between files, because `tick` follows the edits on disk.
+    fn refresh_if_reviewed(&mut self) {
+        if self.store.version() != self.version {
+            self.refresh();
+        }
+    }
+
     fn refresh(&mut self) {
+        self.version = self.store.version();
         match self.review.list() {
             Ok(files) => self.files = files,
             Err(err) => self.say(format!("{err:#}"), true),
@@ -277,8 +286,9 @@ impl Pending {
     /// Summary: Opens the first of the given files that is still pending.
     /// Output: false when none is left.
     fn open_next(&mut self, candidates: &[PathBuf]) -> bool {
-        self.refresh();
-        let next = candidates.iter().find(|path| self.files.iter().any(|file| file.path == **path)).cloned();
+        self.refresh_if_reviewed();
+        let pending: HashSet<&Path> = self.files.iter().map(|file| file.path.as_path()).collect();
+        let next = candidates.iter().find(|path| pending.contains(path.as_path())).cloned();
         if let Some(next) = next.clone() {
             self.open_editor(next);
         }
@@ -299,7 +309,10 @@ impl Pending {
             Action::Leave | Action::NextFile | Action::PreviousFile if editor.is_modified() => {
                 editor.ask_save_before(action);
             }
-            Action::Leave => self.leave_editor(),
+            Action::Leave => {
+                self.editor = None;
+                self.refresh_if_reviewed();
+            }
             Action::NextFile | Action::PreviousFile => {
                 let mut files = self.files_after(&path);
                 if action == Action::PreviousFile {
@@ -654,9 +667,7 @@ impl View for Pending {
             return Ok(is_dirty.then_some(Flow::Stay));
         }
         self.next_poll = Instant::now() + POLL;
-        let version = self.store.version();
-        if has_news || version != self.version {
-            self.version = version;
+        if has_news || self.store.version() != self.version {
             self.refresh();
             is_dirty = true;
         }
