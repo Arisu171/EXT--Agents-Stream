@@ -21,6 +21,7 @@ Easier Codex is one repository with two projects that are usually updated togeth
 - `ROADMAP.md`: near-term plan
 - `public/GUIDE.md`: symlink, compile, F5, package
 - `LICENSE`: MIT, Copyright (c) 2026 orias \<alongworkez@gmail.com\>
+- `NOTICE`: included code of other projects, trademarks
 
 ## Build
 
@@ -38,6 +39,6 @@ Package: `cd ext--easier-codex/easier-codex && npm run package` writes `build/*.
 
 - Do not edit generated `out/` by hand
 - Do not commit secrets, `.env*`, or `.vsix`
-- Keep MIT `LICENSE` and copyright attribution
+- Keep MIT `LICENSE`, `NOTICE`, and copyright attribution.
 - Edit shared assets under `ext--easier-codex/assets/`; package `assets/` entries are links only
 - Comments: English only, no inline narration (see `.agents/rules/comment.mdc`), no em-dashes

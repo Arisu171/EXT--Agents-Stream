@@ -1,5 +1,5 @@
 /**
- * Link each package assets/ directory to the shared assets/, copy the repo-root LICENSE, and link README.md.
+ * Link each package assets/ directory to the shared assets/, copy the repo-root LICENSE and NOTICE, and link README.md.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -90,6 +90,7 @@ function main() {
     fs.copyFileSync(licenseSrc, path.join(pkgRoot, 'LICENSE'));
   }
 
+  fs.copyFileSync(path.join(repoRoot, 'NOTICE'), path.join(projectRoot, 'easier-codex', 'NOTICE'));
   ensureHardLink(
     path.join(projectRoot, 'easier-codex', 'README.md'),
     path.join(repoRoot, 'README.md'),

@@ -216,7 +216,7 @@ npm run package
 
 MIT License. Copyright (c) 2026 orias \<alongworkez@gmail.com\>.
 
-See [LICENSE](LICENSE).
+See [LICENSE](LICENSE). [NOTICE](NOTICE) names the included code of other projects.
 
 ---
 

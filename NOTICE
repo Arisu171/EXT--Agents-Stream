@@ -1,0 +1,10 @@
+Easier Codex
+Copyright (c) 2026 orias <alongworkez@gmail.com>
+MIT License, see LICENSE.
+
+This repository includes code from two other MIT-licensed projects:
+- exe-runner, Copyright (c) 2020 Brandon Fowler (parts of Code Explore)
+- xterm.js, Copyright (c) The xterm.js authors (ext--easier-codex/assets/media)
+
+Easier Codex is an independent project, not affiliated with or endorsed by
+OpenAI, Anthropic, or Microsoft.
