@@ -9,6 +9,7 @@ Status is local-only (no public marketplace publish yet). Order may change.
 - [x] MIT license and copyright (orias)
 - [x] Atomic extension icon
 - [x] Package `.vsix` into repo-root `build/`
+- [x] Native `easier` command for the terminal (Windows)
 - [ ] Complete NOTICE-free MIT provenance across all entry docs
 - [ ] Smoke checklist for F5: diff accept/revert, terminal tabs, pending files
 
@@ -22,6 +23,7 @@ Status is local-only (no public marketplace publish yet). Order may change.
 
 ## Later
 
+- [ ] Open tabs from `easier` on macOS and Linux
 - [ ] Publish path (marketplace or private feed) and repository metadata
 - [ ] Automated smoke tests (Extension Test Host or Playwright-style UI harness)
 - [ ] Agent-mode / preview surface restoration if product scope returns it

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="Easier Codex icon">
+  <img src="ext--easier-codex/assets/icon.png" width="128" alt="Easier Codex icon">
 </p>
 
 <h1 align="center">Easier Codex</h1>
@@ -55,6 +55,42 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 - Compress files and folders to zip, 7z, tar.gz, tar.xz, tar.zst, or tar
 - Extract zip, 7z, rar, and tar archives into a new folder
 - Hold `Alt` in the menus for the variant that asks for options
+
+### Work without VS Code
+
+The `easier` command brings the review to any terminal. It is a separate native program; see [the guide](public/GUIDE.md) to build and register it.
+
+- `easier` lists the folders below the current one. Press `Tab` to switch between the folders and the prompt.
+- Type any command, such as `claude`, to run it in the selected folder, in a new tab with your default terminal.
+- New tabs open where you started `easier`: in the same Windows Terminal window, in the VS Code terminal panel, or in Codex Agents. The last two need this extension in that window; Windows Terminal is used when it does not answer.
+- `new` or `open` opens the default terminal, `open cmd` another one, and `open -t Claude` a launch template. Matching entries appear while you type.
+- Each of these also opens a second tab that reviews the edits made in the folder, unless a review of that folder is already open. `diff` opens only the review.
+- Without Windows Terminal, the command or the review runs in the terminal you are in, and the review appears when the command ends.
+- `edit`, `Ctrl+E`, or `Ctrl+I` lists the launch templates. `→` or a click opens one to change its name, shell, and commands in place; this also works in the list of `open`. `+ new template` adds one. Edits apply to the running `easier` at once, and `Ctrl+X` saves them for later sessions and for the extension.
+- `easier new`, `easier open -t Claude`, `easier edit`, and `easier diff` do the same straight from a shell. `easier pending` always reviews in the terminal you are in.
+- `exit` leaves `easier`.
+- Every command also works with a slash, such as `/open`. `/` lists the commands, and a mistyped slash command shows an error instead of running in a terminal. `slashCommands` in `%LOCALAPPDATA%\easier-codex\config.json` sets which commands are listed and in which order.
+- Terminals, templates, and `code-checkex.*` settings come from your VS Code settings.
+- Reviews in `easier` and in the extension are separate: accepting a file in one does not accept it in the other.
+
+| Key in the pending list | Action |
+| --- | --- |
+| `Enter`, `→`, or click | Open the file |
+| `a`, `r` | Accept or reject the file or folder |
+| `A`, `R` | Accept or reject everything |
+| `u` | Undo the last review |
+
+| Key in the diff | Action |
+| --- | --- |
+| `Ctrl+Enter` or `F5` | Accept the change and go to the next one |
+| `Shift+Enter` or `Shift+F5` | Accept the file and go to the next pending file |
+| `Ctrl+Delete` or `F6`, `Shift+Delete` or `Shift+F6` | Reject the change, or the file |
+| `F9`, `Shift+F9` | Undo the last reviewed change, or the whole file |
+| `F7`, `Shift+F7` | Next or previous change |
+| `Alt+L`, `Alt+H` | Next or previous pending file |
+| `Ctrl+X` | Save |
+| `Esc` or `Ctrl+O` | Back to the list |
+| `Ctrl+G` | Show every key; editing works as in nano |
 
 ## Requirements
 
@@ -162,8 +198,8 @@ Rebuild or reinstall `node-pty` for the Electron ABI used by your VS Code or Cur
 When running from source, synchronize the shared assets and rebuild the extension:
 
 ```bash
-node assets/tools/sync-assets.mjs
-cd easier-codex
+node ext--easier-codex/assets/tools/sync-assets.mjs
+cd ext--easier-codex/easier-codex
 npm run compile
 ```
 
@@ -172,7 +208,7 @@ npm run compile
 Remove older copies, package the extension again, and install the fresh VSIX.
 
 ```bash
-cd easier-codex
+cd ext--easier-codex/easier-codex
 npm run package
 ```
 

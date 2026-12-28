@@ -20,7 +20,7 @@ assets/ (repo root)
 
 Detects file edits from AI CLIs (workspace watcher + baseline), stores before-images, and opens a Monaco **custom** diff editor (`code-checkex.diffEditor`) for hunk-level accept / revert.
 
-Main areas under `code-checkex/src/`:
+Main areas under `ext--easier-codex/code-checkex/src/`:
 
 | Area | Responsibility |
 | --- | --- |
@@ -37,13 +37,14 @@ Webview assets for the diff UI live in `assets/view/` (`diff.monaco.js`, `diff.m
 
 Embedded PTY terminal (xterm.js + node-pty) with multi-tab sessions, IDE profiles, and launch templates. When running inside Easier Codex, Check API is injected; when running alone, Agents may fall back to the `orias.code-checkex` extension id.
 
-Main areas under `codex-agents/src/agents/`:
+Main areas under `ext--easier-codex/codex-agents/src/agents/`:
 
 | Area | Responsibility |
 | --- | --- |
 | `chatTerminalPanel.ts` / `chatTerminalHtml.ts` | Webview host and HTML shell |
 | `terminalSessions.ts` / `ptySession.ts` | Session store and PTY lifecycle |
 | `terminalProfiles.ts` / `launchTemplates.ts` / `terminalThemes.ts` | Profiles, templates, themes |
+| `terminalHost.ts` | Opens tabs for `easier` processes started in this window |
 | `agentInput.ts` | Encodes notes and paths for the prompt of any agent CLI, without the VS Code API |
 | `freshEnv.ts` / `cwdTracker.ts` / `altMenuFocus.ts` | Windows env refresh, cwd, focus tweak |
 
@@ -53,7 +54,7 @@ Static terminal assets: `assets/media/` (xterm scripts), `assets/style/terminal.
 
 Runs `.exe` files in a shared terminal, and compresses or extracts archives through the system `tar`. It contributes commands to the explorer, editor title, and editor context menus. It depends on no other package; the two entries that target Codex Agents only call its commands.
 
-Main areas under `code-explore/src/explore/`:
+Main areas under `ext--easier-codex/code-explore/src/explore/`:
 
 | Area | Responsibility |
 | --- | --- |
@@ -64,9 +65,24 @@ Main areas under `code-explore/src/explore/`:
 | `agentBridge.ts` | Hands files and folders to Codex Agents |
 | `target.ts` | Resolves the file a command was invoked on |
 
+### app--easier-codex
+
+Native Rust program, next to the extension project and not part of it, for working without VS Code. It shares no code or running state with the extension, only its rules, and it reads the terminal profiles, launch templates, and `code-checkex.*` settings that the editor saved.
+
+- `easier` shows a folder tree and a prompt. `open`, or any input that is not a command of `easier`, opens two Windows Terminal tabs: the shell, and a review of the same folder. Startup commands wait until the review has its baseline. Without Windows Terminal the shell runs in the current terminal while a review records in the background, and the review is shown afterwards.
+- In an editor, `easier` asks the extension for its tabs. `terminalHost.ts` puts a request folder into the terminal environment as `EASIER_TERMINAL_HOST`, one for the terminal panel and one for Codex Agents, and accepts a request by renaming its file. `easier` takes back a request that nobody accepts and uses Windows Terminal.
+- `config.json` in the same folder holds the user's settings for `easier`, currently the commands listed after `/`. It is created with the defaults and never overwritten.
+- A review holds shared locks on two files in `%LOCALAPPDATA%/easier-codex/reviews` while it is open and while it records edits. Other `easier` processes probe them, so a folder gets one review tab and a closed tab never counts as open.
+- `easier` edits launch templates in memory and writes one template at a time into the extension's `launch-templates.json`. The extension watches that file and merges it with its own unsaved edits, so neither side overwrites the other.
+- Every review process watches its folder on its own. Pending files are shared through one JSON file per path in `%LOCALAPPDATA%/easier-codex`, guarded by a lock file, so no background server is needed.
+- A review registers the content it leaves on disk. Other processes then take that content as their baseline instead of reporting an edit.
+- Undo history stays in the memory of one process, as in the extension.
+
+See `app--easier-codex/AGENTS.md` for the modules.
+
 ### easier-codex
 
-Thin activate/deactivate shell. `assets/tools/assemble.mjs` compiles Check, Agents, and Explore, copies each `out/` into `easier-codex/out/check`, `out/agents`, and `out/explore`, then syncs the `assets/` link.
+Thin activate/deactivate shell. `ext--easier-codex/assets/tools/assemble.mjs` compiles Check, Agents, and Explore, copies each `out/` into `easier-codex/out/check`, `out/agents`, and `out/explore`, then syncs the `assets/` link.
 
 ### assets
 
@@ -80,7 +96,7 @@ Single shared tree (not duplicated per package):
 | `view/` | Diff webview scripts |
 | `tools/` | `sync-assets.mjs`, `assemble.mjs`, `package.mjs` |
 
-Each of `code-checkex`, `codex-agents`, `code-explore`, and `easier-codex` must expose `./assets` as a directory junction (Windows) or symlink (POSIX) to the repo-root `assets/` folder. Runtime URIs are always `extensionUri/assets/...`.
+Each of `code-checkex`, `codex-agents`, `code-explore`, and `easier-codex` must expose `./assets` as a directory junction (Windows) or symlink (POSIX) to `ext--easier-codex/assets/`. Runtime URIs are always `extensionUri/assets/...`.
 
 ## Activation flow
 
@@ -114,8 +130,9 @@ Text is inserted as a bracketed paste, or as one line when the running program d
 
 | Script | Action |
 | --- | --- |
-| `assets/tools/sync-assets.mjs` | Link `assets/`, copy root `LICENSE` into each package |
-| `assets/tools/assemble.mjs` | Compile Check + Agents + Explore + shell, stage `out/` |
-| `assets/tools/package.mjs` | `vsce package` into repo-root `build/*.vsix` |
+| `ext--easier-codex/assets/tools/sync-assets.mjs` | Link `assets/`, copy root `LICENSE` into each package |
+| `ext--easier-codex/assets/tools/assemble.mjs` | Compile Check + Agents + Explore + shell, stage `out/` |
+| `app--easier-codex/tools/build-cli.mjs` | Build the `easier` program into repo-root `build/`, register it with `--install` |
+| `ext--easier-codex/assets/tools/package.mjs` | `vsce package` into repo-root `build/*.vsix` |
 
 `easier-codex` npm scripts: `compile` → assemble; `package` → compile then package.
