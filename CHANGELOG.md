@@ -6,6 +6,19 @@ Paths and names are the ones in use at the time of the change.
 
 ## 2026-12-29
 
+### SQL runner
+
+- Add `code-explore.runSql`, `runSqlWithArgs`, and `chooseSqlDatabase` to Code Explore, in `sqlRunner.ts`. Unsaved edits are saved first.
+- `sqlConnection.ts` asks for the database on the first run and stores it in the project as `sql` in the new `code-explore` group. Single settings in the same file move into the group. It asks again when the check before a run finds another type of database.
+- `sqlSettings.ts` replaces `${env:NAME}` with values from an env file. Passwords reach the client through the environment of a separate, transient terminal.
+- `tarPath` is only read from the user settings, because the group would let a project set it.
+- `sqlProbe.ts` recognizes database containers with `docker inspect`, servers by their first bytes, and database files by their header.
+- `sqlDatabases.json` holds everything that differs between the databases: URL schemes, client, port, command lines, and how their containers and files are recognized. `sqlCommand.ts` fills in the command lines, on this computer or through `docker exec`.
+- `sqlDirect.ts` runs the command in `directCmd` instead, with `{file}` and the fields of the settings filled in. Secrets are written as references to environment variables. All fields of `sql` are written, with null for those without a value.
+- `sqlUrl.ts` reads database URLs in the notations of common tools, and the names of their options from the same table.
+- SQL Server is addressed by instance name and signed in to with the Windows account by default. It is only contacted before a run when a port is set, because Express and Developer turn TCP off. `sqlcmd` gets `-f i:65001` for UTF-8 scripts, except the Go version, which has no such option.
+- Move the shared terminal from `exeRunner.ts` to `terminal.ts`. `runCommand.ts` exports `quoteArgument`, and its option `filePath` is now `executable`.
+
 ### Build output and logs
 
 - `build-cli.mjs` and `package.mjs` write `easier-codex.exe` and `easier-codex.vsix`. Release builds go into `build/release/easier-codex-<version>/`, with the version from `Cargo.toml` and `package.json`. The installed command keeps the name `easier`.

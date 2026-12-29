@@ -1,11 +1,20 @@
 # Code Explore
 
-Explorer tools package for Easier Codex. Runs `.exe` files in a terminal, and compresses or extracts archives from the explorer, editor title, and editor context menus.
+Explorer tools package for Easier Codex. Runs `.exe` and `.sql` files in a terminal, and compresses or extracts archives from the explorer, editor title, and editor context menus.
 
 ## Layout
 
 - `src/extension.ts`: activation and wiring
-- `src/explore/exeRunner.ts`: run commands and their shared terminal
+- `src/explore/exeRunner.ts`: run commands for executables
+- `src/explore/sqlRunner.ts`: run commands for SQL files
+- `src/explore/sqlConnection.ts`: asks for the database of a project, stores it, and asks again when it no longer fits
+- `src/explore/sqlSettings.ts`: stored form of the database and its env variables, free of the VS Code API
+- `src/explore/sqlDatabases.json`: table of everything that differs between the supported databases; `sqlDatabases.ts` describes its fields
+- `src/explore/sqlDirect.ts`: fills in the command that the user wrote in `directCmd`, free of the VS Code API
+- `src/explore/sqlUrl.ts`: reads database URLs, free of the VS Code API
+- `src/explore/sqlCommand.ts`: fills in the command lines of the table, on this computer and in containers, free of the VS Code API
+- `src/explore/sqlProbe.ts`: recognizes containers, servers, and database files, free of the VS Code API
+- `src/explore/terminal.ts`: the terminal shared by both runners, and the one for commands with a password
 - `src/explore/runCommand.ts`: command line and quoting per shell, free of the VS Code API
 - `src/explore/archiver.ts`: compress / extract commands, prompts, and notifications
 - `src/explore/archive.ts`: tar detection and archive logic, free of the VS Code API
@@ -28,5 +37,9 @@ Primary workflow is the unified extension: open `ex.code-workspace` and run **Ru
 - Commands and settings use the `code-explore.` prefix
 - Commands, menus, and settings are declared in both this `package.json` and `easier-codex/package.json`: change them together
 - The archive extensions in the `when` clauses must match `ARCHIVE_PATTERN` in `archive.ts`
-- `exeRunner.ts` and `target.ts` derive from exe-runner (MIT): keep the copyright lines in their headers
+- A new database is an entry in `sqlDatabases.json` and a `type` value of the setting in both `package.json` files. Only a new network protocol needs code, in `identifyServer`
+- Never put a SQL password on a command line. Users decide whether it is stored directly or as a variable, and it reaches the client through the environment
+- A new field of `sql` goes into `FIELDS` in `sqlSettings.ts`, which writes it as null, and into both `package.json` files
+- `code-explore` has to stay the first setting in both `package.json` files, or its default removes those of the single settings. A new setting goes into the group as well
+- `exeRunner.ts`, `terminal.ts`, and `target.ts` derive from exe-runner (MIT): keep the copyright lines in their headers
 - Do not edit `out/` by hand

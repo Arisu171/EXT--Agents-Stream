@@ -6,29 +6,10 @@
  */
 
 import * as vscode from 'vscode';
-import { dirname } from 'path';
-import { EOL } from 'os';
-import { buildRunCommand, getClearCommand, getShellKind } from './runCommand';
 import { getTargetUri } from './target';
+import { runInTerminal } from './terminal';
 
-const TERMINAL_NAME = 'Code Explore';
-
-let terminal: vscode.Terminal | undefined;
-
-function getStartUpMessage(config: vscode.WorkspaceConfiguration, isWin: boolean): string {
-  let msg = 'Code Explore | [Alt] to run with args | Current config:';
-
-  msg += ` Change dir? ${config.get('runInFileDirectory') ? 'Y' : 'N'}`;
-  msg += ` Clear? ${config.get('clearTerminal') ? 'Y' : 'N'}`;
-
-  if (!isWin) {
-    msg += ` Compat layer: ${config.get('compatibilityLayer')}`;
-  }
-
-  return msg + EOL;
-}
-
-/** Summary: Runs the target in the shared terminal, creating the terminal when there is none. */
+/** Summary: Runs the target in the shared terminal, asking for arguments when `withArgs` is set. */
 async function runExe(extensionUri: vscode.Uri, uri?: vscode.Uri, withArgs = false): Promise<void> {
   const fileUri = getTargetUri(uri);
 
@@ -36,9 +17,6 @@ async function runExe(extensionUri: vscode.Uri, uri?: vscode.Uri, withArgs = fal
     return;
   }
 
-  const config = vscode.workspace.getConfiguration('code-explore');
-  const filePath = fileUri.fsPath;
-  const isWin = process.platform === 'win32';
   let args: string | undefined;
 
   if (withArgs) {
@@ -52,45 +30,16 @@ async function runExe(extensionUri: vscode.Uri, uri?: vscode.Uri, withArgs = fal
     }
   }
 
-  const reused = terminal !== undefined;
-  terminal ??= vscode.window.createTerminal({
-    name: TERMINAL_NAME,
-    message: getStartUpMessage(config, isWin),
-    iconPath: vscode.Uri.joinPath(extensionUri, 'assets', 'icon.svg'),
-  });
+  const launcher = process.platform === 'win32'
+    ? undefined
+    : vscode.workspace.getConfiguration('code-explore').get<string>('compatibilityLayer');
 
-  terminal.show();
-
-  const shellPath = (terminal.creationOptions as vscode.TerminalOptions).shellPath ?? vscode.env.shell;
-  const shell = getShellKind(shellPath);
-
-  if (reused && config.get('clearTerminal')) {
-    terminal.sendText(getClearCommand(shell));
-  }
-
-  terminal.sendText(buildRunCommand({
-    shell,
-    filePath,
-    directory: config.get('runInFileDirectory') ? dirname(filePath) : undefined,
-    launcher: isWin ? undefined : config.get<string>('compatibilityLayer'),
-    args,
-  }));
+  runInTerminal(extensionUri, fileUri, () => ({ executable: fileUri.fsPath, launcher, args }));
 }
 
-/**
- * Summary: Registers the run commands.
- * Notice: A terminal restored by the editor after a reload is reused, found by its name.
- */
 export function registerExeRunner(context: vscode.ExtensionContext): void {
-  terminal = vscode.window.terminals.find((term) => term.name === TERMINAL_NAME);
-
   context.subscriptions.push(
     vscode.commands.registerCommand('code-explore.run', (uri?: vscode.Uri) => runExe(context.extensionUri, uri)),
     vscode.commands.registerCommand('code-explore.runWithArgs', (uri?: vscode.Uri) => runExe(context.extensionUri, uri, true)),
-    vscode.window.onDidCloseTerminal((closedTerminal) => {
-      if (closedTerminal === terminal) {
-        terminal = undefined;
-      }
-    }),
   );
 }

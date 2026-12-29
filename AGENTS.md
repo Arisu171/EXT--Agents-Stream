@@ -7,7 +7,7 @@ Easier Codex is one repository with two projects that are usually updated togeth
 - `srcs/ext--easier-codex/`: the VS Code / Cursor extension
   - `code-checkex/`: diff review (Monaco, watcher, snapshots)
   - `codex-agents/`: embedded terminal / chat (xterm, node-pty)
-  - `code-explore/`: run executables, compress and extract archives
+  - `code-explore/`: run executables and SQL files, compress and extract archives
   - `easier-codex/`: one shippable extension (`orias.easier-codex`)
   - `assets/`: shared icons, media, style, view scripts, and extension tools
 - `srcs/app--easier-codex/`: native `easier` command for the terminal (Rust)

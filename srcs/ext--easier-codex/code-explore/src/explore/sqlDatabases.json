@@ -1,0 +1,176 @@
+{
+  "types": {
+    "postgresql": {
+      "label": "PostgreSQL",
+      "kind": "server",
+      "protocol": "postgresql",
+      "schemes": ["postgresql", "postgres"],
+      "client": "psql",
+      "port": 5432,
+      "defaultUser": "postgres",
+      "defaultDatabase": "postgres",
+      "passwordVariable": "PGPASSWORD",
+      "clientSettings": "pgpass.conf",
+      "argumentsExample": "-v ON_ERROR_STOP=1",
+      "selectsDatabase": { "pattern": "^\\s*\\\\(c|connect)\\s+\\S", "flags": "m" },
+      "databaseWhenSelected": "postgres",
+      "command": [
+        "-P", "pager=off", "-h", "{host}", "-p", "{port}",
+        { "if": "user", "then": ["-U", "{user}"] },
+        { "if": "database", "then": ["-d", "{database}"] },
+        "-c", "\\encoding UTF8", "-f", "{file}", "{arguments}"
+      ],
+      "container": {
+        "marker": "PG_MAJOR",
+        "images": ["postgres", "postgresql", "postgis", "pgvector", "timescaledb", "timescaledb-ha"],
+        "users": [{ "from": ["POSTGRES_USER", "POSTGRESQL_USERNAME"] }, { "name": "postgres" }],
+        "databases": ["POSTGRES_DB", "POSTGRESQL_DATABASE"],
+        "databaseIsUser": true,
+        "command": [
+          { "if": "password", "else": [{ "raw": "PGPASSWORD=${POSTGRES_PASSWORD:-$POSTGRESQL_PASSWORD}" }] },
+          "psql",
+          { "if": "user", "then": ["-U", "{user}"] },
+          { "if": "database", "then": ["-d", "{database}"] },
+          "-f", "-", "{arguments}"
+        ]
+      }
+    },
+    "mysql": {
+      "label": "MySQL",
+      "kind": "server",
+      "protocol": "mysql",
+      "schemes": ["mysql", "mysql2"],
+      "client": "mysql",
+      "port": 3306,
+      "defaultUser": "root",
+      "passwordVariable": "MYSQL_PWD",
+      "clientSettings": "my.cnf",
+      "selectsDatabase": { "pattern": "^\\s*use\\s+\\S", "flags": "im" },
+      "command": [
+        "{arguments}", "--loose-commands", "--default-character-set=utf8mb4", "--protocol=tcp", "-h", "{host}", "-P", "{port}",
+        { "if": "user", "then": ["-u", "{user}"] },
+        { "if": "database", "then": ["--database={database}"] },
+        "--execute=source {portableFile}"
+      ],
+      "container": {
+        "marker": "MYSQL_MAJOR",
+        "images": ["mysql", "mysql-server", "percona", "percona-server"],
+        "users": [{ "when": ["MYSQL_ROOT_PASSWORD"], "name": "root" }, { "from": ["MYSQL_USER"] }, { "name": "root" }],
+        "databases": ["MYSQL_DATABASE"],
+        "command": [
+          { "if": "password", "else": [
+            { "if": "rootUser", "then": [{ "raw": "MYSQL_PWD=$MYSQL_ROOT_PASSWORD" }], "else": [{ "raw": "MYSQL_PWD=$MYSQL_PASSWORD" }] }
+          ] },
+          "mysql", "{arguments}", "--table", "--default-character-set=utf8mb4",
+          { "if": "user", "then": ["-u", "{user}"] },
+          { "if": "database", "then": ["--database={database}"] }
+        ]
+      }
+    },
+    "mariadb": {
+      "label": "MariaDB",
+      "kind": "server",
+      "protocol": "mysql",
+      "schemes": ["mariadb"],
+      "client": "mariadb",
+      "port": 3306,
+      "defaultUser": "root",
+      "passwordVariable": "MYSQL_PWD",
+      "clientSettings": "my.cnf",
+      "selectsDatabase": { "pattern": "^\\s*use\\s+\\S", "flags": "im" },
+      "command": [
+        "{arguments}", "--default-character-set=utf8mb4", "--protocol=tcp", "-h", "{host}", "-P", "{port}",
+        { "if": "user", "then": ["-u", "{user}"] },
+        { "if": "database", "then": ["--database={database}"] },
+        "--execute=source {portableFile}"
+      ],
+      "container": {
+        "marker": "MARIADB_VERSION",
+        "images": ["mariadb"],
+        "users": [
+          { "when": ["MARIADB_ROOT_PASSWORD", "MYSQL_ROOT_PASSWORD"], "name": "root" },
+          { "from": ["MARIADB_USER", "MYSQL_USER"] },
+          { "name": "root" }
+        ],
+        "databases": ["MARIADB_DATABASE", "MYSQL_DATABASE"],
+        "command": [
+          { "if": "password", "else": [
+            {
+              "if": "rootUser",
+              "then": [{ "raw": "MYSQL_PWD=${MARIADB_ROOT_PASSWORD:-$MYSQL_ROOT_PASSWORD}" }],
+              "else": [{ "raw": "MYSQL_PWD=${MARIADB_PASSWORD:-$MYSQL_PASSWORD}" }]
+            }
+          ] },
+          "mariadb", "{arguments}", "--table", "--default-character-set=utf8mb4",
+          { "if": "user", "then": ["-u", "{user}"] },
+          { "if": "database", "then": ["--database={database}"] }
+        ]
+      }
+    },
+    "sqlserver": {
+      "label": "SQL Server",
+      "kind": "server",
+      "protocol": "sqlserver",
+      "schemes": ["sqlserver", "mssql"],
+      "client": "sqlcmd",
+      "defaultUser": "sa",
+      "defaultDatabase": "master",
+      "passwordVariable": "SQLCMDPASSWORD",
+      "selectsDatabase": { "pattern": "^\\s*use\\s+\\S", "flags": "im" },
+      "command": [
+        { "if": "localHost", "then": ["-C"] },
+        "-S", { "if": "port", "then": ["{host},{port}"], "else": ["{host}"] },
+        { "if": "user", "then": ["-U", "{user}"], "else": ["-E"] },
+        { "if": "database", "then": ["-d", "{database}"] },
+        { "if": "needsCodePage", "then": ["-f", "i:65001"] },
+        "-i", "{file}", "{arguments}"
+      ],
+      "container": {
+        "images": ["mssql/server", "azure-sql-edge"],
+        "users": [{ "name": "sa" }],
+        "databases": [],
+        "command": [
+          { "if": "password", "else": [{ "raw": "SQLCMDPASSWORD=${MSSQL_SA_PASSWORD:-$SA_PASSWORD}" }] },
+          { "raw": "$(ls -d /opt/mssql-tools*/bin/sqlcmd | tail -n 1)" },
+          "-C", "-S", "localhost",
+          { "if": "user", "then": ["-U", "{user}"], "else": ["-U", "sa"] },
+          { "if": "database", "then": ["-d", "{database}"] },
+          "-i", "/dev/stdin", "{arguments}"
+        ]
+      }
+    },
+    "sqlite": {
+      "label": "SQLite",
+      "kind": "file",
+      "schemes": ["sqlite", "sqlite3", "file"],
+      "client": "sqlite3",
+      "argumentsExample": "-header -box",
+      "selectsDatabase": { "pattern": "^\\s*(\\.open|attach)\\s+\\S", "flags": "im" },
+      "extensions": ["db", "db3", "sqlite", "sqlite3"],
+      "signature": { "offset": 0, "text": "SQLite format 3\u0000" },
+      "command": [
+        "-batch", "-bail", "{arguments}", "{database}",
+        { "if": "quoteInPath", "then": ["-init", "{file}"], "else": ["-cmd", ".read '{portableFile}'"] },
+        "-cmd", ".exit"
+      ]
+    },
+    "duckdb": {
+      "label": "DuckDB",
+      "kind": "file",
+      "schemes": ["duckdb"],
+      "client": "duckdb",
+      "argumentsExample": "-csv",
+      "selectsDatabase": { "pattern": "^\\s*(\\.open|attach)\\s+\\S", "flags": "im" },
+      "extensions": ["duckdb"],
+      "signature": { "offset": 8, "text": "DUCK" },
+      "command": ["{arguments}", "{database}", "-f", "{file}"]
+    }
+  },
+  "urlKeys": {
+    "host": ["host", "hostname", "server", "data source", "datasource", "address", "addr"],
+    "port": ["port", "portnumber"],
+    "database": ["database", "databasename", "dbname", "db", "initial catalog"],
+    "user": ["user", "username", "user id", "userid", "uid"],
+    "password": ["password", "pwd"]
+  }
+}

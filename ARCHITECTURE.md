@@ -52,13 +52,22 @@ Static terminal assets: `assets/media/` (xterm scripts), `assets/style/terminal.
 
 ### code-explore
 
-Runs `.exe` files in a shared terminal, and compresses or extracts archives through the system `tar`. It contributes commands to the explorer, editor title, and editor context menus. It depends on no other package; the two entries that target Codex Agents only call its commands.
+Runs `.exe` files, and `.sql` files through a command line client on this computer or in a Docker container, in a shared terminal. Compresses or extracts archives through the system `tar`. It contributes commands to the explorer, editor title, and editor context menus. It depends on no other package; the two entries that target Codex Agents only call its commands.
 
 Main areas under `srcs/ext--easier-codex/code-explore/src/explore/`:
 
 | Area | Responsibility |
 | --- | --- |
-| `exeRunner.ts` | Run commands and terminal reuse |
+| `exeRunner.ts` | Run commands for executables |
+| `sqlRunner.ts` | Run commands for SQL files, saving before a run |
+| `sqlConnection.ts` | Asks for the database of a project, stores it in its settings, and asks again when the check fails |
+| `sqlSettings.ts` | Stored form of the database and `${env:NAME}` variables, without the VS Code API |
+| `sqlDatabases.json` / `sqlDatabases.ts` | Table of the supported databases: clients, command lines, URL schemes, containers |
+| `sqlDirect.ts` | Fills in the command that the user wrote in `directCmd`, without the VS Code API |
+| `sqlUrl.ts` | Reads database URLs, without the VS Code API |
+| `sqlCommand.ts` | Fills in the command lines of the table, without the VS Code API |
+| `sqlProbe.ts` | Recognizes containers, servers, and database files before a run, without the VS Code API |
+| `terminal.ts` | Terminal shared by both runners, and a separate one for commands with a password |
 | `runCommand.ts` | Command line and quoting per shell |
 | `archiver.ts` | Compress / extract commands, prompts, notifications |
 | `archive.ts` | tar detection, compress and extract, without the VS Code API |

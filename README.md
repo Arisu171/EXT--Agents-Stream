@@ -24,7 +24,7 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 
 - **Code Checkex** detects edits made by AI tools, opens them in a clear Monaco diff view, and lets you accept or revert individual hunks or whole files.
 - **Codex Agents** provides a multi-tab terminal with IDE-aware profiles and launch templates for AI CLI workflows.
-- **Code Explore** runs `.exe` files and compresses or extracts archives from the explorer and editor menus.
+- **Code Explore** runs `.exe` and `.sql` files and compresses or extracts archives from the explorer and editor menus.
 
 ## Features
 
@@ -52,9 +52,63 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 ### Run files and handle archives
 
 - Run `.exe` files in a terminal, with or without arguments
+- Run `.sql` files on PostgreSQL, MySQL, MariaDB, SQL Server, SQLite, or DuckDB, also inside Docker containers
 - Compress files and folders to zip, 7z, tar.gz, tar.xz, tar.zst, or tar
 - Extract zip, 7z, rar, and tar archives into a new folder
 - Hold `Alt` in the menus for the variant that asks for options
+
+### Run SQL files
+
+The first run in a project asks for its database and saves the answer in `.vscode/settings.json`. Later runs do not ask.
+
+- **Docker:** choose the container. User, password, and database are read from it, and the client inside of it is used.
+- **A database URL in an env file:** choose the variable, such as `DATABASE_URL`.
+- **SQLite and DuckDB:** choose the file.
+- **Other servers:** enter the address, then decide where the user name and the password come from: variables of an env file, typed in, or not needed. The client has to be installed.
+
+Everything is in one group. All fields are written, and those that are not filled in are `null`, so you can complete them by hand:
+
+```json
+"code-explore": {
+  "sql": {
+    "directCmd": null,
+    "type": "postgresql",
+    "url": null,
+    "container": null,
+    "host": "localhost",
+    "port": 5432,
+    "database": "app",
+    "user": "${env:DB_USER}",
+    "password": "${env:DB_PASSWORD}",
+    "envFile": "backend/.env",
+    "clientPath": null,
+    "arguments": null
+  }
+}
+```
+
+`directCmd` runs your own command instead, without a question or a check. The other fields then only provide its values:
+
+```json
+"directCmd": "docker exec -i my-db psql -U {user} -d {database} < {file}"
+```
+
+- `{file}` is the SQL file. `{name}` is any field, also one you add yourself. Other names in braces, and `${name}`, are left to the terminal.
+- Paths and values get their quotes automatically. In PowerShell, put double quotes around an argument that starts with a password and goes on after it, such as `"{user}:{password}@host"`.
+- `{password}`, `{url}`, and values from an env file are passed as environment variables, so the terminal does not show them.
+- A command with `<` is run by `cmd` when the terminal is PowerShell, which has no `<`. Use double quotes in it, not single ones.
+- **Write my own command**, in the list of databases, writes all fields and opens the file.
+
+Without `directCmd`:
+
+- With a database URL, one line is enough: `"sql": { "url": "${env:DATABASE_URL}" }`. Common notations are understood: `postgresql://`, `mysql+pymysql://`, `jdbc:sqlserver://`, `file:./dev.db`, or pairs such as `Server=...;Database=...`, which also need `type`. Other values next to `url` replace parts of it.
+- `type` is `postgresql`, `mysql`, `mariadb`, `sqlserver`, `sqlite`, or `duckdb`. With Docker, `container` takes the place of host, port, user, and password.
+- Any other value can be written directly or as `${env:NAME}`. `envFile` is absolute or relative to the project, and only needed when the file is not `.env` in the project.
+- A password that is written directly is plain text. Do not commit the file then.
+- The password is given to the client in a terminal of its own, *Code Explore SQL*, and is not shown in the command.
+- SQL Server: `host` is the name used in SQL Server Management Studio, such as `localhost\SQLEXPRESS`. Without `user`, the Windows account is used.
+- The database name is only asked for when a script does not pick one itself, with `USE` or `\c`.
+- Before each run, the type of the container, server, or file is checked, except for SQL Server without a port. When it no longer fits, the script is not run and the database is asked for again. **Choose SQL Database** changes it at any time.
 
 ### Work without VS Code
 
@@ -98,6 +152,7 @@ The `easier` command brings the review to any terminal. It is a separate native 
 
 - VS Code 1.85 or newer, or a compatible editor such as Cursor
 - Node.js and platform-specific native dependencies when building from source
+- To run `.sql` files: Docker, or the command line client of the database (`psql`, `mysql`, `mariadb`, `sqlcmd`, `sqlite3`, or `duckdb`)
 - `bsdtar` for zip, 7z, and rar archives (included with Windows 10 and newer)
 - `node-pty` must match the Electron ABI used by the host editor
 
@@ -141,6 +196,9 @@ For local development, you can also launch the extension with VS Code's Extensio
 | `Code Explore: Open in Codex Agents` | Open a terminal or launch template in the folder |
 | `Code Explore: Run Executable` | Run the selected `.exe` file |
 | `Code Explore: Run Executable With Arguments` | Ask for arguments, then run the file |
+| `Code Explore: Run SQL File` | Save the `.sql` file and run it on the database of the project |
+| `Code Explore: Run SQL File With Arguments` | Ask for extra options of the client first |
+| `Code Explore: Choose SQL Database` | Change the database of the project |
 | `Code Explore: Compress to Zip` | Compress the selection next to it |
 | `Code Explore: Compress As...` | Choose the format and destination |
 | `Code Explore: Extract Archive` | Extract into a new folder next to the archive |
@@ -184,6 +242,7 @@ Deprecated extension settings for file detection remain available for backward c
 - `code-explore.clearTerminal`
 - `code-explore.compatibilityLayer`
 - `code-explore.tarPath`
+- `code-explore`: all of the above in one group, and `sql`, the database of the project. In one file, the group replaces single lines above it. `tarPath` is only read from the user settings
 
 ## Privacy
 

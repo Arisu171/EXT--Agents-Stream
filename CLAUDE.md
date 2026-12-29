@@ -12,7 +12,7 @@ License: MIT. Copyright (c) 2026 orias \<alongworkez@gmail.com\>. See `LICENSE`.
 | --- | --- | --- |
 | `srcs/ext--easier-codex/code-checkex/` | Diff review | `srcs/ext--easier-codex/code-checkex/AGENTS.md`, root `ARCHITECTURE.md` |
 | `srcs/ext--easier-codex/codex-agents/` | Terminal / chat | `srcs/ext--easier-codex/codex-agents` sources, root `ARCHITECTURE.md` |
-| `srcs/ext--easier-codex/code-explore/` | Run executables, archives | `srcs/ext--easier-codex/code-explore/AGENTS.md`, root `ARCHITECTURE.md` |
+| `srcs/ext--easier-codex/code-explore/` | Run executables and SQL files, archives | `srcs/ext--easier-codex/code-explore/AGENTS.md`, root `ARCHITECTURE.md` |
 | `srcs/app--easier-codex/` | Terminal version (`easier`, Rust) | `srcs/app--easier-codex/AGENTS.md`, root `ARCHITECTURE.md` |
 | `srcs/ext--easier-codex/easier-codex/` | Unified shell | `srcs/ext--easier-codex/easier-codex/package.json` |
 | `srcs/ext--easier-codex/assets/` | Shared static files + tools | `srcs/ext--easier-codex/assets/tools/`, `public/GUIDE.md` |
