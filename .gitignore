@@ -17,8 +17,10 @@ out/
 bin/
 
 # Temporaries
-temp/
+.cache/
+temp/*
 *.tmp
+!temp/.gitkeep
 
 # Secrets
 .env

@@ -2,27 +2,27 @@
   "folders": [
     {
       "name": "easier-codex",
-      "path": "ext--easier-codex/easier-codex"
+      "path": "srcs/ext--easier-codex/easier-codex"
     },
     {
       "name": "code-checkex",
-      "path": "ext--easier-codex/code-checkex"
+      "path": "srcs/ext--easier-codex/code-checkex"
     },
     {
       "name": "codex-agents",
-      "path": "ext--easier-codex/codex-agents"
+      "path": "srcs/ext--easier-codex/codex-agents"
     },
     {
       "name": "code-explore",
-      "path": "ext--easier-codex/code-explore"
+      "path": "srcs/ext--easier-codex/code-explore"
     },
     {
       "name": "app--easier-codex",
-      "path": "app--easier-codex"
+      "path": "srcs/app--easier-codex"
     },
     {
       "name": "assets",
-      "path": "ext--easier-codex/assets"
+      "path": "srcs/ext--easier-codex/assets"
     }
   ],
   "settings": {},

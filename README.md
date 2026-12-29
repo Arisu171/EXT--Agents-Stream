@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ext--easier-codex/assets/icon.png" width="128" alt="Easier Codex icon">
+  <img src="srcs/ext--easier-codex/assets/icon.png" width="128" alt="Easier Codex icon">
 </p>
 
 <h1 align="center">Easier Codex</h1>
@@ -61,15 +61,16 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 The `easier` command brings the review to any terminal. It is a separate native program; see [the guide](public/GUIDE.md) to build and register it.
 
 - `easier` lists the folders below the current one. Press `Tab` to switch between the folders and the prompt.
-- Type any command, such as `claude`, to run it in the selected folder, in a new tab with your default terminal.
+- Type any command, such as `claude`, and press `Enter` to run it in the selected folder with your default terminal, right where you are. `Ctrl+Enter` (or `Alt+Enter`) opens it in a new tab instead.
+- Every terminal has its own pending files behind it: `F12` switches between the two, and the program keeps running meanwhile. `Shift+F12` goes back to the first screen, which lists the running terminals; `F12`, a click, or the number and `Enter` shows one again.
 - New tabs open where you started `easier`: in the same Windows Terminal window, in the VS Code terminal panel, or in Codex Agents. The last two need this extension in that window; Windows Terminal is used when it does not answer.
 - `new` or `open` opens the default terminal, `open cmd` another one, and `open -t Claude` a launch template. Matching entries appear while you type.
-- Each of these also opens a second tab that reviews the edits made in the folder, unless a review of that folder is already open. `diff` opens only the review.
-- Without Windows Terminal, the command or the review runs in the terminal you are in, and the review appears when the command ends.
+- `diff` shows only the pending files of the folder. With `Ctrl+Enter` they get a tab of their own, unless one is already open.
+- When a program ends while files are pending, its review stays open.
 - `edit`, `Ctrl+E`, or `Ctrl+I` lists the launch templates. `→` or a click opens one to change its name, shell, and commands in place; this also works in the list of `open`. `+ new template` adds one. Edits apply to the running `easier` at once, and `Ctrl+X` saves them for later sessions and for the extension.
-- `easier new`, `easier open -t Claude`, `easier edit`, and `easier diff` do the same straight from a shell. `easier pending` always reviews in the terminal you are in.
-- `exit` leaves `easier`.
-- Every command also works with a slash, such as `/open`. `/` lists the commands, and a mistyped slash command shows an error instead of running in a terminal. `slashCommands` in `%LOCALAPPDATA%\easier-codex\config.json` sets which commands are listed and in which order.
+- `easier new`, `easier open -t Claude`, `easier edit`, and `easier diff` open a new tab straight from a shell. `easier pending` always reviews in the terminal you are in.
+- `exit` leaves `easier`. It asks once more while terminals run inside it, because they end with it.
+- Every command also works with a slash, such as `/open`. `/` lists the commands, and a mistyped slash command shows an error instead of running in a terminal. `slashCommands` in `%LOCALAPPDATA%\easier-codex\config.json` sets which commands are listed and in which order; `switchKey` and `homeKey` replace `F12` and `Shift+F12` with other function keys.
 - Terminals, templates, and `code-checkex.*` settings come from your VS Code settings.
 - Reviews in `easier` and in the extension are separate: accepting a file in one does not accept it in the other.
 
@@ -79,6 +80,7 @@ The `easier` command brings the review to any terminal. It is a separate native 
 | `a`, `r` | Accept or reject the file or folder |
 | `A`, `R` | Accept or reject everything |
 | `u` | Undo the last review |
+| `F12`, `Esc`, or `q` | Back to the terminal, or to the first screen |
 
 | Key in the diff | Action |
 | --- | --- |
@@ -198,8 +200,8 @@ Rebuild or reinstall `node-pty` for the Electron ABI used by your VS Code or Cur
 When running from source, synchronize the shared assets and rebuild the extension:
 
 ```bash
-node ext--easier-codex/assets/tools/sync-assets.mjs
-cd ext--easier-codex/easier-codex
+node srcs/ext--easier-codex/assets/tools/sync-assets.mjs
+cd srcs/ext--easier-codex/easier-codex
 npm run compile
 ```
 
@@ -208,7 +210,7 @@ npm run compile
 Remove older copies, package the extension again, and install the fresh VSIX.
 
 ```bash
-cd ext--easier-codex/easier-codex
+cd srcs/ext--easier-codex/easier-codex
 npm run package
 ```
 
