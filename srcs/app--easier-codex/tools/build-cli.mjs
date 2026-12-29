@@ -1,6 +1,7 @@
 /**
- * Build this crate into repo-root build/debug and build/release.
+ * Build this crate into repo-root build/debug/ and build/release/easier-codex-<version>/.
  * Input: --debug or --release builds only that one. --install registers the release build as the `easier` command.
+ * Notice: A new version gets a new release folder, so older versions stay. The same version is replaced.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,8 +11,10 @@ import { fileURLToPath } from 'node:url';
 const crateRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(crateRoot, '../..');
 const cacheDir = path.join(repoRoot, '.cache', 'cargo');
-const fileName = process.platform === 'win32' ? 'easier.exe' : 'easier';
-const outFile = (variant) => path.join(repoRoot, 'build', variant, fileName);
+const suffix = process.platform === 'win32' ? '.exe' : '';
+const version = /^version = "(.+)"$/m.exec(fs.readFileSync(path.join(crateRoot, 'Cargo.toml'), 'utf8'))[1];
+const outDirs = { debug: 'debug', release: path.join('release', `easier-codex-${version}`) };
+const outFile = (variant) => path.join(repoRoot, 'build', outDirs[variant], `easier-codex${suffix}`);
 
 const options = process.argv.slice(2);
 const unknown = options.filter((option) => !['--debug', '--release', '--install'].includes(option));
@@ -31,7 +34,7 @@ function run(command, args) {
 for (const variant of variants) {
   run('cargo', ['build', '--locked', '--target-dir', cacheDir, ...(variant === 'release' ? ['--release'] : [])]);
   fs.mkdirSync(path.dirname(outFile(variant)), { recursive: true });
-  fs.copyFileSync(path.join(cacheDir, variant, fileName), outFile(variant));
+  fs.copyFileSync(path.join(cacheDir, variant, `easier${suffix}`), outFile(variant));
   console.log(`[build-cli] ${outFile(variant)}`);
 }
 if (options.includes('--install')) { run(outFile('release'), ['install']); }

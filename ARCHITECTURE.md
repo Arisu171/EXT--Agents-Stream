@@ -133,7 +133,7 @@ Text is inserted as a bracketed paste, or as one line when the running program d
 | --- | --- |
 | `srcs/ext--easier-codex/assets/tools/sync-assets.mjs` | Link `assets/`, copy root `LICENSE` into each package |
 | `srcs/ext--easier-codex/assets/tools/assemble.mjs` | Compile Check + Agents + Explore + shell, stage `out/` |
-| `srcs/app--easier-codex/tools/build-cli.mjs` | Build the `easier` program into `build/debug/` and `build/release/`, register the release build with `--install` |
-| `srcs/ext--easier-codex/assets/tools/package.mjs` | `vsce package` into `build/debug/` (with source maps) and `build/release/` |
+| `srcs/app--easier-codex/tools/build-cli.mjs` | Build the `easier` program into `build/debug/` and `build/release/easier-codex-<version>/`, register the release build with `--install` |
+| `srcs/ext--easier-codex/assets/tools/package.mjs` | `vsce package` into `build/debug/` (with source maps) and `build/release/easier-codex-<version>/` |
 
 `easier-codex` npm scripts: `compile` → assemble; `package` → compile then package. Both build tools accept `--debug` or `--release` for only one of the two. Cargo keeps its cache in `.cache/cargo/`.

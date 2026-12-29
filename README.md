@@ -105,7 +105,7 @@ The `easier` command brings the review to any terminal. It is a separate native 
 
 ### Install a VSIX
 
-1. Download `easier-codex-<version>.vsix`.
+1. Download `easier-codex.vsix`.
 2. Open VS Code.
 3. Run **Extensions: Install from VSIX...**.
 4. Select the `.vsix` file.

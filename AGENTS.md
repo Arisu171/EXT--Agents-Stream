@@ -12,7 +12,7 @@ Easier Codex is one repository with two projects that are usually updated togeth
   - `assets/`: shared icons, media, style, view scripts, and extension tools
 - `srcs/app--easier-codex/`: native `easier` command for the terminal (Rust)
 - `public/`: end-user setup guide
-- `build/debug/`, `build/release/`: output of both projects (not committed), for testing and for use
+- `build/debug/`, `build/release/easier-codex-<version>/`: output of both projects (not committed), for testing and for use
 - `.cache/`: compiler cache (not committed)
 
 ## Docs
@@ -32,11 +32,11 @@ Link `assets/` first (see `public/GUIDE.md`), then:
 cd srcs/ext--easier-codex/easier-codex && npm install && npm run compile
 ```
 
-Command line tool: `node srcs/app--easier-codex/tools/build-cli.mjs` writes `easier.exe`; tests run with `cargo test` in `srcs/app--easier-codex`.
+Command line tool: `node srcs/app--easier-codex/tools/build-cli.mjs` writes `easier-codex.exe`; tests run with `cargo test` in `srcs/app--easier-codex`.
 
-Package: `cd srcs/ext--easier-codex/easier-codex && npm run package` writes the `.vsix`.
+Package: `cd srcs/ext--easier-codex/easier-codex && npm run package` writes `easier-codex.vsix`.
 
-Both write `build/debug/` and `build/release/`. Pass `--debug` or `--release` for only one, with npm after `--`: `npm run package -- --debug`.
+Both write `build/debug/` and `build/release/easier-codex-<version>/`. For a new release, raise the version in `Cargo.toml` (then run `cargo check` to update `Cargo.lock`) and in `easier-codex/package.json` to the same number. It gets its own folder; building the same version again replaces its files. Pass `--debug` or `--release` for only one, with npm after `--`: `npm run package -- --debug`.
 
 ## Safety
 

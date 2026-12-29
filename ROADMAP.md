@@ -8,7 +8,7 @@ Status is local-only (no public marketplace publish yet). Order may change.
 - [x] Shared `assets/` tree with package junctions
 - [x] MIT license and copyright (orias)
 - [x] Atomic extension icon
-- [x] Package `.vsix` into repo-root `build/debug/` and `build/release/`
+- [x] Package `.vsix` into repo-root `build/debug/` and `build/release/easier-codex-<version>/`
 - [x] Native `easier` command for the terminal (Windows)
 - [ ] Complete NOTICE-free MIT provenance across all entry docs
 - [ ] Smoke checklist for F5: diff accept/revert, terminal tabs, pending files

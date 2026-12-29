@@ -1,7 +1,8 @@
 /**
- * Package easier-codex into repo-root build/debug/*.vsix and build/release/*.vsix.
+ * Package easier-codex into repo-root build/debug/ and build/release/easier-codex-<version>/.
  * Input: --debug or --release packages only that one.
- * Notice: Packages the current out/, so compile first. The debug package also holds the source maps.
+ * Notice: Packages the current out/, so compile first. The debug package also holds the source maps. A new version
+ * gets a new release folder, so older versions stay. The same version is replaced.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +37,8 @@ function writeDebugIgnore() {
 
 function packageVariant(variant) {
   const pkg = JSON.parse(fs.readFileSync(path.join(shellRoot, 'package.json'), 'utf8'));
-  const outFile = path.join(repoRoot, 'build', variant, `${pkg.name}-${pkg.version}.vsix`);
+  const outDir = variant === 'debug' ? 'debug' : path.join('release', `${pkg.name}-${pkg.version}`);
+  const outFile = path.join(repoRoot, 'build', outDir, `${pkg.name}.vsix`);
   const ignoreFile = variant === 'debug' ? writeDebugIgnore() : releaseIgnore;
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const args = [vsce, 'package', '--allow-missing-repository', '--follow-symlinks', '--ignoreFile', ignoreFile, '--out', outFile];

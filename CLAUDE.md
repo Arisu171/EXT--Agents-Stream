@@ -17,7 +17,7 @@ License: MIT. Copyright (c) 2026 orias \<alongworkez@gmail.com\>. See `LICENSE`.
 | `srcs/ext--easier-codex/easier-codex/` | Unified shell | `srcs/ext--easier-codex/easier-codex/package.json` |
 | `srcs/ext--easier-codex/assets/` | Shared static files + tools | `srcs/ext--easier-codex/assets/tools/`, `public/GUIDE.md` |
 
-`build/debug/` (testing) and `build/release/` (use) hold the output of both projects, `.cache/` the compiler cache; none is committed. Root holds workspace + project docs (`README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `public/GUIDE.md`). Edit feature code in Check / Agents / Explore; edit shared static files in `srcs/ext--easier-codex/assets/`; F5 via `easier-codex`.
+`build/debug/` (testing) and `build/release/easier-codex-<version>/` (use, one folder per version) hold the output of both projects, `.cache/` the compiler cache; none is committed. Root holds workspace + project docs (`README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `public/GUIDE.md`). Edit feature code in Check / Agents / Explore; edit shared static files in `srcs/ext--easier-codex/assets/`; F5 via `easier-codex`.
 
 ## Commands
 

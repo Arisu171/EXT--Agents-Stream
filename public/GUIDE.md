@@ -99,8 +99,8 @@ npm run package
 
 Artifacts, at the repo root:
 
-- `build/release/easier-codex-<version>.vsix`: the one to use
-- `build/debug/easier-codex-<version>.vsix`: the same code with source maps, for finding bugs
+- `build/release/easier-codex-<version>/easier-codex.vsix`: the one to use. Each version keeps its own folder
+- `build/debug/easier-codex.vsix`: the same code with source maps, for finding bugs
 
 Both have the same extension ID, so installing one replaces the other. For only one, run `npm run package -- --release` or `npm run package -- --debug`.
 
@@ -116,9 +116,9 @@ Needs Rust 1.89 or newer, and Windows Terminal to open tabs.
 node srcs/app--easier-codex/tools/build-cli.mjs --release --install
 ```
 
-This writes `build/release/easier.exe`, copies it to `%LOCALAPPDATA%\Programs\easier-codex\bin`, and adds that folder to your PATH. Open a new terminal and run `easier`. Run `easier uninstall` to remove it.
+This writes `build/release/easier-codex-<version>/easier-codex.exe`, copies it to `%LOCALAPPDATA%\Programs\easier-codex\bin` as `easier.exe`, and adds that folder to your PATH. Open a new terminal and run `easier`. Run `easier uninstall` to remove it.
 
-Without `--release`, it also writes `build/debug/easier.exe`, which has debug information and extra checks. Run that file directly to test a change.
+Without `--release`, it also writes `build/debug/easier-codex.exe`, which has debug information and extra checks. Run that file directly to test a change.
 
 ## Troubleshooting
 
