@@ -7,6 +7,8 @@ Explorer tools package for Easier Codex. Runs `.exe` and `.sql` files in a termi
 - `src/extension.ts`: activation and wiring
 - `src/explore/exeRunner.ts`: run commands for executables
 - `src/explore/sqlRunner.ts`: run commands for SQL files
+- `src/explore/projectConfig.ts`: finds, reads, and writes the project config in `.easier`, free of the VS Code API
+- `src/explore/commandApproval.ts`: asks before a project runs its own command, client, or options
 - `src/explore/sqlConnection.ts`: asks for the database of a project, stores it, and asks again when it no longer fits
 - `src/explore/sqlSettings.ts`: stored form of the database and its env variables, free of the VS Code API
 - `src/explore/sqlDatabases.json`: table of everything that differs between the supported databases; `sqlDatabases.ts` describes its fields
@@ -37,9 +39,9 @@ Primary workflow is the unified extension: open `ex.code-workspace` and run **Ru
 - Commands and settings use the `code-explore.` prefix
 - Commands, menus, and settings are declared in both this `package.json` and `easier-codex/package.json`: change them together
 - The archive extensions in the `when` clauses must match `ARCHIVE_PATTERN` in `archive.ts`
-- A new database is an entry in `sqlDatabases.json` and a `type` value of the setting in both `package.json` files. Only a new network protocol needs code, in `identifyServer`
-- Never put a SQL password on a command line. Users decide whether it is stored directly or as a variable, and it reaches the client through the environment
-- A new field of `sql` goes into `FIELDS` in `sqlSettings.ts`, which writes it as null, and into both `package.json` files
-- `code-explore` has to stay the first setting in both `package.json` files, or its default removes those of the single settings. A new setting goes into the group as well
+- A new database is an entry in `sqlDatabases.json` and a `type` value in `assets/schemas/project-config.json`. Only a new network protocol needs code, in `identifyServer`
+- Never put a SQL password on a command line. Users decide whether it is stored directly or as a variable, and it reaches the client through the environment. Typed ones are only written to `local.json`
+- A new field of `sql` goes into `FIELDS` in `sqlSettings.ts`, which writes it as null, and into the schema. When it can start a program or is not quoted, it also goes into `getCommandFields`
+- What belongs to a project goes into `.easier`, because programs without VS Code will read it too. Settings of the editor stay in the `code-explore.` settings
 - `exeRunner.ts`, `terminal.ts`, and `target.ts` derive from exe-runner (MIT): keep the copyright lines in their headers
 - Do not edit `out/` by hand

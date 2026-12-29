@@ -59,17 +59,26 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 
 ### Run SQL files
 
-The first run in a project asks for its database and saves the answer in `.vscode/settings.json`. Later runs do not ask.
+The first run in a project asks for its database and saves the answer. Later runs do not ask.
 
 - **Docker:** choose the container. User, password, and database are read from it, and the client inside of it is used.
 - **A database URL in an env file:** choose the variable, such as `DATABASE_URL`.
 - **SQLite and DuckDB:** choose the file.
 - **Other servers:** enter the address, then decide where the user name and the password come from: variables of an env file, typed in, or not needed. The client has to be installed.
 
-Everything is in one group. All fields are written, and those that are not filled in are `null`, so you can complete them by hand:
+The answer is kept in the folder `.easier` of the project:
+
+| File | Content |
+| --- | --- |
+| `.easier/config.json` | Everything that can be shared. You can commit it |
+| `.easier/local.json` | A user name and password that were typed in, as plain text. Its values replace those in `config.json` |
+| `.easier/.gitignore` | Keeps `local.json` out of git. Created automatically |
+
+All fields are written, and those that are not filled in are `null`, so you can complete them by hand. The editor describes each field:
 
 ```json
-"code-explore": {
+{
+  "version": 1,
   "sql": {
     "directCmd": null,
     "type": "postgresql",
@@ -86,6 +95,10 @@ Everything is in one group. All fields are written, and those that are not fille
   }
 }
 ```
+
+The closest `.easier` folder above the SQL file is used, and relative paths start at the folder that contains it. Both files are plain JSON without comments. **Open Project Config** opens the shared one.
+
+A cloned project can bring its own `directCmd`, `clientPath`, or `arguments`. You are asked once before they are used, and again when they change.
 
 `directCmd` runs your own command instead, without a question or a check. The other fields then only provide its values:
 
@@ -104,7 +117,7 @@ Without `directCmd`:
 - With a database URL, one line is enough: `"sql": { "url": "${env:DATABASE_URL}" }`. Common notations are understood: `postgresql://`, `mysql+pymysql://`, `jdbc:sqlserver://`, `file:./dev.db`, or pairs such as `Server=...;Database=...`, which also need `type`. Other values next to `url` replace parts of it.
 - `type` is `postgresql`, `mysql`, `mariadb`, `sqlserver`, `sqlite`, or `duckdb`. With Docker, `container` takes the place of host, port, user, and password.
 - Any other value can be written directly or as `${env:NAME}`. `envFile` is absolute or relative to the project, and only needed when the file is not `.env` in the project.
-- A password that is written directly is plain text. Do not commit the file then.
+- Write a password itself only into `local.json`. It is plain text.
 - The password is given to the client in a terminal of its own, *Code Explore SQL*, and is not shown in the command.
 - SQL Server: `host` is the name used in SQL Server Management Studio, such as `localhost\SQLEXPRESS`. Without `user`, the Windows account is used.
 - The database name is only asked for when a script does not pick one itself, with `USE` or `\c`.
@@ -199,6 +212,7 @@ For local development, you can also launch the extension with VS Code's Extensio
 | `Code Explore: Run SQL File` | Save the `.sql` file and run it on the database of the project |
 | `Code Explore: Run SQL File With Arguments` | Ask for extra options of the client first |
 | `Code Explore: Choose SQL Database` | Change the database of the project |
+| `Code Explore: Open Project Config` | Open `.easier/config.json`, and create it when there is none |
 | `Code Explore: Compress to Zip` | Compress the selection next to it |
 | `Code Explore: Compress As...` | Choose the format and destination |
 | `Code Explore: Extract Archive` | Extract into a new folder next to the archive |
@@ -242,7 +256,6 @@ Deprecated extension settings for file detection remain available for backward c
 - `code-explore.clearTerminal`
 - `code-explore.compatibilityLayer`
 - `code-explore.tarPath`
-- `code-explore`: all of the above in one group, and `sql`, the database of the project. In one file, the group replaces single lines above it. `tarPath` is only read from the user settings
 
 ## Privacy
 

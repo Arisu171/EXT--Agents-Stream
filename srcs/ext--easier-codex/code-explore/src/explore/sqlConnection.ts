@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { readFile } from 'fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'path';
+import { approveCommand, rememberApproval } from './commandApproval';
+import { ConfigError, findConfigDirectory, getConfigPath, readSection, writeSection } from './projectConfig';
 import { SqlConnection } from './sqlCommand';
 import { DATABASE_TYPES, DatabaseType, DATABASES } from './sqlDatabases';
 import {
@@ -14,19 +16,18 @@ import {
   startContainer,
 } from './sqlProbe';
 import {
-  completeSettings,
+  mergeSettings,
   parseEnv,
   replaceDatabase,
   resolveSettings,
   SettingsError,
+  splitSettings,
   SqlSettings,
   toVariable,
 } from './sqlSettings';
 import { MEMORY_DATABASE, parseDatabaseUrl } from './sqlUrl';
 
-const GROUP = 'code-explore';
-/** Summary: Settings that can be in a project file outside of the group. */
-const SINGLE_SETTINGS = ['runInFileDirectory', 'clearTerminal', 'compatibilityLayer'];
+const SECTION = 'sql';
 const ENV_FILE_GLOB = '**/{.env,.env.*,*.env}';
 const IGNORED_GLOB = '**/{node_modules,.git,.venv}/**';
 const MAX_FILES = 50;
@@ -37,7 +38,7 @@ const CHOOSE_ACTION = 'Choose Another Database';
 const RUN_ACTION = 'Run Anyway';
 const START_ACTION = 'Start Container';
 const LOCATE_ACTION = 'Locate Client...';
-const SETTINGS_ACTION = 'Open Settings';
+const SETTINGS_ACTION = 'Open Config';
 
 type Credentials = Pick<SqlSettings, 'user' | 'password' | 'envFile'>;
 
@@ -52,50 +53,39 @@ interface ConnectionItem extends vscode.QuickPickItem {
   pick?: () => Promise<SqlSettings | 'again' | undefined> | SqlSettings | 'again';
 }
 
-/** Summary: Returns the folder that relative database files of a SQL file belong to. */
-export function getProjectDirectory(fileUri: vscode.Uri): string {
-  return vscode.workspace.getWorkspaceFolder(fileUri)?.uri.fsPath ?? dirname(fileUri.fsPath);
-}
-
-/** Summary: Tells whether the settings say how to run a script, instead of only listing the fields. */
-function isFilled(settings: SqlSettings | undefined): boolean {
-  return !!(settings?.directCmd || settings?.type || settings?.url);
-}
-
 /**
- * Summary: Reads the stored database of the project that a file belongs to.
- * Notice:
- * - The scopes are read one by one, because the merged value would mix the fields of two databases.
- * - Settings in which nothing is filled in yet do not hide those of a wider scope.
+ * Summary: Returns the folder with the config of the project that a file belongs to, or in which it will be created.
+ * Output: Undefined for a file outside of the opened folders that has no config above it.
  */
-export function readSettings(fileUri: vscode.Uri): SqlSettings | undefined {
-  const values = vscode.workspace.getConfiguration(GROUP, fileUri).inspect<SqlSettings>('sql');
-  const scopes = [values?.workspaceFolderValue, values?.workspaceValue, values?.globalValue].filter((value) => !!value);
-  const settings = scopes.find((value) => isFilled(value)) ?? scopes[0];
-  return settings && { ...settings };
+function getConfigDirectory(fileUri: vscode.Uri): string | undefined {
+  return findConfigDirectory(dirname(fileUri.fsPath)) ?? vscode.workspace.getWorkspaceFolder(fileUri)?.uri.fsPath;
+}
+
+/** Summary: Returns the folder that relative paths in the settings of a SQL file belong to. */
+export function getProjectDirectory(fileUri: vscode.Uri): string {
+  return getConfigDirectory(fileUri) ?? dirname(fileUri.fsPath);
+}
+
+/** Summary: Reads the stored database of the project that a file belongs to. */
+export async function readSettings(fileUri: vscode.Uri): Promise<SqlSettings | undefined> {
+  const directory = getConfigDirectory(fileUri);
+  return directory === undefined ? undefined : mergeSettings(await readSection(directory, SECTION));
 }
 
 /**
- * Summary: Stores the database as `sql` in the `code-explore` group of `.vscode/settings.json`.
- * Notice:
- * - Nothing is stored for files outside of the opened folders, because they have no project.
- * - The editor ignores `code-explore.name` lines above a `code-explore` group in the same file, so they move into it.
+ * Summary: Stores the database in the project config. A user name and a password that are not variables go into its local file.
+ * Notice: Nothing is stored for files outside of the opened folders without a config, because they have no project.
  */
 export async function saveSettings(fileUri: vscode.Uri, settings: SqlSettings): Promise<void> {
-  if (!vscode.workspace.getWorkspaceFolder(fileUri)) {
+  const directory = getConfigDirectory(fileUri);
+
+  if (directory === undefined) {
     return;
   }
 
-  const target = vscode.ConfigurationTarget.WorkspaceFolder;
-  const configuration = vscode.workspace.getConfiguration(undefined, fileUri);
-  const group = configuration.inspect<Record<string, unknown>>(GROUP)?.workspaceFolderValue ?? {};
-
   try {
-    await configuration.update(GROUP, { ...group, sql: completeSettings(settings) }, target);
-
-    for (const name of Object.keys(group).filter((key) => SINGLE_SETTINGS.includes(key))) {
-      await configuration.update(`${GROUP}.${name}`, undefined, target);
-    }
+    const { local } = await readSection(directory, SECTION);
+    await writeSection(directory, SECTION, splitSettings(settings, local));
   } catch (error) {
     void vscode.window.showWarningMessage(
       `The database could not be saved: ${error instanceof Error ? error.message : String(error)}`,
@@ -184,7 +174,7 @@ async function askDirectCredentials(type: DatabaseType, title: string): Promise<
   });
   const password = user && await vscode.window.showInputBox({
     title: `${title}: password`,
-    prompt: 'Saved as plain text in .vscode/settings.json. Leave empty for none',
+    prompt: 'Saved as plain text in .easier/local.json, which git ignores. Leave empty for none',
     password: true,
     ignoreFocusOut: true,
   });
@@ -203,7 +193,7 @@ async function askCredentials(type: DatabaseType, directory: string, title: stri
     },
     {
       label: '$(edit) Enter them here',
-      detail: 'Saves both as plain text in .vscode/settings.json. Do not commit that file then',
+      detail: 'Saves both as plain text in .easier/local.json, which git ignores',
       ask: () => askDirectCredentials(type, title),
     },
     {
@@ -393,7 +383,7 @@ async function chooseSettings(fileUri: vscode.Uri, reason?: string): Promise<Sql
       separator('Other'),
       {
         label: '$(terminal) Write my own command',
-        description: 'fills in directCmd in .vscode/settings.json',
+        description: 'fills in directCmd in .easier/config.json',
         pick: () => writeDirectCommand(fileUri),
       },
       { label: '$(folder-opened) Open a SQLite or DuckDB file...', pick: () => browseDatabase(directory) },
@@ -406,7 +396,7 @@ async function chooseSettings(fileUri: vscode.Uri, reason?: string): Promise<Sql
     ]);
     const item = await vscode.window.showQuickPick(items, {
       title: reason ? `${reason} Choose the database again` : 'Database of this project',
-      placeHolder: 'Where SQL files of this project run. The choice is saved in .vscode/settings.json',
+      placeHolder: 'Where SQL files of this project run. The choice is saved in .easier/config.json',
       matchOnDescription: true,
       ignoreFocusOut: true,
     });
@@ -418,35 +408,49 @@ async function chooseSettings(fileUri: vscode.Uri, reason?: string): Promise<Sql
   }
 }
 
-/** Summary: Opens the project file with the settings, or those of the user when the project has none. */
-async function openSettings(fileUri: vscode.Uri): Promise<void> {
-  const folder = vscode.workspace.getWorkspaceFolder(fileUri);
-  try {
-    await vscode.window.showTextDocument(vscode.Uri.joinPath(folder?.uri ?? fileUri, '.vscode', 'settings.json'));
-  } catch {
-    await vscode.commands.executeCommand('workbench.action.openSettingsJson');
-  }
+async function openFile(path: string): Promise<void> {
+  await vscode.window.showTextDocument(vscode.Uri.file(path));
 }
 
-/** Summary: Writes every field to the project and opens the file, so the user can enter a command. */
-async function writeDirectCommand(fileUri: vscode.Uri): Promise<undefined> {
-  if (!vscode.workspace.getWorkspaceFolder(fileUri)) {
-    void vscode.window.showErrorMessage('Open the folder of the SQL file first. The command is saved in its settings.');
-    return undefined;
+/**
+ * Summary: Opens the project config, after writing every field into it when there is none yet.
+ * Input: `fileUri` is a file of the project. Without one, the first opened folder is the project.
+ * Output: False when there is no project.
+ */
+export async function openConfig(fileUri?: vscode.Uri): Promise<boolean> {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  const target = fileUri && getConfigDirectory(fileUri) !== undefined ? fileUri : folder && vscode.Uri.joinPath(folder.uri, 'any.sql');
+
+  if (!target) {
+    void vscode.window.showErrorMessage('Open the folder of the project first. The config is saved in it.');
+    return false;
   }
 
-  await saveSettings(fileUri, readSettings(fileUri) ?? {});
-  await openSettings(fileUri);
-  void vscode.window.showInformationMessage(
-    'Enter your command as "directCmd", such as: psql -U {user} -d {database} -f {file}. Then run the SQL file again.',
-  );
+  const directory = getProjectDirectory(target);
+  const { shared } = await readSection(directory, SECTION);
+
+  if (!shared) {
+    await saveSettings(target, await readSettings(target) ?? {});
+  }
+
+  await openFile(getConfigPath(directory));
+  return true;
+}
+
+/** Summary: Opens the config with every field, so the user can enter a command. */
+async function writeDirectCommand(fileUri: vscode.Uri): Promise<undefined> {
+  if (await openConfig(fileUri)) {
+    void vscode.window.showInformationMessage(
+      'Enter your command as "directCmd", such as: psql -U {user} -d {database} -f {file}. Then run the SQL file again.',
+    );
+  }
   return undefined;
 }
 
-/** Summary: Tells what is wrong with the settings and offers to open them. */
-export async function showSettingsError(fileUri: vscode.Uri, message: string): Promise<void> {
+/** Summary: Tells what is wrong with the config and offers to open the file with the mistake. */
+export async function showConfigError(fileUri: vscode.Uri, { message, file }: ConfigError): Promise<void> {
   if (await vscode.window.showWarningMessage(`${message} The SQL file was not run.`, SETTINGS_ACTION) === SETTINGS_ACTION) {
-    await openSettings(fileUri);
+    await openFile(file ?? getConfigPath(getProjectDirectory(fileUri)));
   }
 }
 
@@ -503,7 +507,7 @@ async function checkSettings(
  */
 export async function resolveDatabase(fileUri: vscode.Uri, chooseAgain = false): Promise<ProjectDatabase | undefined> {
   const directory = getProjectDirectory(fileUri);
-  const stored = readSettings(fileUri);
+  const stored = await readSettings(fileUri);
   let settings = chooseAgain || !(stored?.type || stored?.url) ? undefined : stored;
   let isNew = false;
   let reason: string | undefined;
@@ -520,6 +524,11 @@ export async function resolveDatabase(fileUri: vscode.Uri, chooseAgain = false):
     }
 
     const current: SqlSettings = settings;
+
+    if (!await approveCommand(directory, { ...current, directCmd: null })) {
+      return undefined;
+    }
+
     const { connection, problem } = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Window, title: 'Checking the database' }, () => checkSettings(current, directory, isNew),
     );
@@ -554,7 +563,7 @@ export async function resolveDatabase(fileUri: vscode.Uri, chooseAgain = false):
         await startStoppedContainer(connection!.container!);
         return undefined;
       case SETTINGS_ACTION:
-        await openSettings(fileUri);
+        await openFile(getConfigPath(directory));
         return undefined;
       case LOCATE_ACTION: {
         const clientPath = await locateClient(connection!.type);
@@ -562,6 +571,7 @@ export async function resolveDatabase(fileUri: vscode.Uri, chooseAgain = false):
           return undefined;
         }
         settings = { ...current, clientPath };
+        await rememberApproval(directory, { ...settings, directCmd: null });
         isNew = true;
         break;
       }

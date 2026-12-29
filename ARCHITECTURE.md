@@ -60,7 +60,9 @@ Main areas under `srcs/ext--easier-codex/code-explore/src/explore/`:
 | --- | --- |
 | `exeRunner.ts` | Run commands for executables |
 | `sqlRunner.ts` | Run commands for SQL files, saving before a run |
-| `sqlConnection.ts` | Asks for the database of a project, stores it in its settings, and asks again when the check fails |
+| `projectConfig.ts` | Finds, reads, and writes `.easier/config.json` and `.easier/local.json`, without the VS Code API |
+| `commandApproval.ts` | Asks before a project runs a command, client, or options that the user has not seen yet |
+| `sqlConnection.ts` | Asks for the database of a project, stores it in its config, and asks again when the check fails |
 | `sqlSettings.ts` | Stored form of the database and `${env:NAME}` variables, without the VS Code API |
 | `sqlDatabases.json` / `sqlDatabases.ts` | Table of the supported databases: clients, command lines, URL schemes, containers |
 | `sqlDirect.ts` | Fills in the command that the user wrote in `directCmd`, without the VS Code API |

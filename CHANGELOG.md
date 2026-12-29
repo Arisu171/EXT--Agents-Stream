@@ -6,6 +6,14 @@ Paths and names are the ones in use at the time of the change.
 
 ## 2026-12-29
 
+### Project config in `.easier`
+
+- Store the database of a project in `.easier/config.json` instead of `.vscode/settings.json`, so programs other than the editor can read it. `projectConfig.ts` finds the closest folder above a file, and reads and writes the files without the VS Code API.
+- Typed user names and passwords go into `.easier/local.json`, which a generated `.easier/.gitignore` keeps out of git. `sqlSettings.ts` joins and divides the two files.
+- `commandApproval.ts` asks once before a project runs its own `directCmd`, `clientPath`, or `arguments`, and again when they change.
+- Remove the `code-explore` settings group. `archiver.ts` reads `tarPath` as before, which has the scope `machine`.
+- Add `code-explore.openConfig`, and `assets/schemas/project-config.json`, which both manifests assign to the files with `jsonValidation`.
+
 ### SQL runner
 
 - Add `code-explore.runSql`, `runSqlWithArgs`, and `chooseSqlDatabase` to Code Explore, in `sqlRunner.ts`. Unsaved edits are saved first.

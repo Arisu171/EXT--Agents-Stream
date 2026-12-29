@@ -1,20 +1,23 @@
 import * as vscode from 'vscode';
 import { readFile } from 'fs/promises';
 import { resolve } from 'path';
+import { approveCommand, registerCommandApproval } from './commandApproval';
+import { ConfigError } from './projectConfig';
 import { buildSqlCommand, getPasswordEnvironment, selectsDatabase } from './sqlCommand';
 import {
   askDatabase,
   getProjectDirectory,
+  openConfig,
   ProjectDatabase,
   readSettings,
   resolveDatabase,
   saveSettings,
-  showSettingsError,
+  showConfigError,
 } from './sqlConnection';
 import { DATABASES } from './sqlDatabases';
 import { prepareDirectCommand } from './sqlDirect';
 import { needsUtf8CodePage } from './sqlProbe';
-import { SettingsError, SqlSettings } from './sqlSettings';
+import { SqlSettings } from './sqlSettings';
 import { MEMORY_DATABASE } from './sqlUrl';
 import { getTargetUri } from './target';
 import { runInTerminal } from './terminal';
@@ -65,6 +68,12 @@ async function runDirect(
   settings: SqlSettings & { directCmd: string },
   withArgs: boolean,
 ): Promise<void> {
+  const directory = getProjectDirectory(fileUri);
+
+  if (!await approveCommand(directory, settings)) {
+    return;
+  }
+
   const args = withArgs ? await vscode.window.showInputBox({
     prompt: 'Extra options for "directCmd", for this run only',
     placeHolder: '--option value',
@@ -75,33 +84,20 @@ async function runDirect(
     return;
   }
 
-  try {
-    const { environment, build } = await prepareDirectCommand(
-      settings, getProjectDirectory(fileUri), fileUri.fsPath, process.platform === 'win32', args?.trim(),
-    );
-    runInTerminal(extensionUri, fileUri, build, environment);
-  } catch (error) {
-    if (!(error instanceof SettingsError)) {
-      throw error;
-    }
-    await showSettingsError(fileUri, error.message);
-  }
+  const { environment, build } = await prepareDirectCommand(
+    settings, directory, fileUri.fsPath, process.platform === 'win32', args?.trim(),
+  );
+  runInTerminal(extensionUri, fileUri, build, environment);
 }
 
 /** Summary: Runs the target on the database of its project, asking for extra arguments when `withArgs` is set. */
-async function runSql(extensionUri: vscode.Uri, uri?: vscode.Uri, withArgs = false): Promise<void> {
-  const fileUri = getTargetUri(uri);
-
-  if (!fileUri) {
-    return;
-  }
-
+async function runSql(extensionUri: vscode.Uri, fileUri: vscode.Uri, withArgs = false): Promise<void> {
   if (!await saveFile(fileUri)) {
     void vscode.window.showErrorMessage('The SQL file was not run, because it could not be saved.');
     return;
   }
 
-  const settings = readSettings(fileUri);
+  const settings = await readSettings(fileUri);
 
   if (settings?.directCmd) {
     await runDirect(extensionUri, fileUri, { ...settings, directCmd: settings.directCmd }, withArgs);
@@ -145,9 +141,8 @@ async function runSql(extensionUri: vscode.Uri, uri?: vscode.Uri, withArgs = fal
   }), getPasswordEnvironment(connection));
 }
 
-async function chooseDatabase(uri?: vscode.Uri): Promise<void> {
-  const fileUri = getTargetUri(uri);
-  const project = fileUri && await resolveDatabase(fileUri, true);
+async function chooseDatabase(fileUri: vscode.Uri): Promise<void> {
+  const project = await resolveDatabase(fileUri, true);
 
   if (project) {
     const { type, container, host, database } = project.connection;
@@ -158,15 +153,50 @@ async function chooseDatabase(uri?: vscode.Uri): Promise<void> {
   }
 }
 
-export function registerSqlRunner(context: vscode.ExtensionContext): void {
-  const register = (command: string, run: (uri?: vscode.Uri) => Promise<void>) =>
-    vscode.commands.registerCommand(command, (uri?: vscode.Uri) => run(uri).catch((error: unknown) => {
-      void vscode.window.showErrorMessage(`The SQL file was not run: ${error instanceof Error ? error.message : String(error)}`);
-    }));
+/** Summary: Runs a command on its target, and shows what went wrong. */
+async function runCommand(run: (fileUri: vscode.Uri) => Promise<void>, uri?: vscode.Uri): Promise<void> {
+  const fileUri = getTargetUri(uri);
 
+  if (!fileUri) {
+    return;
+  }
+
+  try {
+    await run(fileUri);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      await showConfigError(fileUri, error);
+    } else {
+      void vscode.window.showErrorMessage(`The SQL file was not run: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+/** Notice: The config is opened even when it cannot be read, because that is when it has to be corrected. */
+async function openProjectConfig(): Promise<void> {
+  const activeUri = vscode.window.activeTextEditor?.document.uri;
+
+  try {
+    await openConfig(activeUri?.scheme === 'file' ? activeUri : undefined);
+  } catch (error) {
+    if (!(error instanceof ConfigError && error.file)) {
+      throw error;
+    }
+    await vscode.window.showTextDocument(vscode.Uri.file(error.file));
+    void vscode.window.showWarningMessage(error.message);
+  }
+}
+
+export function registerSqlRunner(context: vscode.ExtensionContext): void {
+  const { extensionUri } = context;
+  const register = (command: string, run: (fileUri: vscode.Uri) => Promise<void>) =>
+    vscode.commands.registerCommand(command, (uri?: vscode.Uri) => runCommand(run, uri));
+
+  registerCommandApproval(context);
   context.subscriptions.push(
-    register('code-explore.runSql', (uri) => runSql(context.extensionUri, uri)),
-    register('code-explore.runSqlWithArgs', (uri) => runSql(context.extensionUri, uri, true)),
+    register('code-explore.runSql', (fileUri) => runSql(extensionUri, fileUri)),
+    register('code-explore.runSqlWithArgs', (fileUri) => runSql(extensionUri, fileUri, true)),
     register('code-explore.chooseSqlDatabase', chooseDatabase),
+    vscode.commands.registerCommand('code-explore.openConfig', openProjectConfig),
   );
 }

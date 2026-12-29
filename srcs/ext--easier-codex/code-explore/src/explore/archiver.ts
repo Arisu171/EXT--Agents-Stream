@@ -20,16 +20,14 @@ function errorText(error: unknown): string {
 
 /**
  * Summary: Runs a task with a cancellable notification, then offers to reveal the path it returns.
- * Notice:
- * - The final notification is not awaited, so the command ends even while it stays open.
- * - `tarPath` is only read from the user settings, because a project could set it through the `code-explore` group.
+ * Notice: The final notification is not awaited, so the command ends even while it stays open.
  */
 async function runTask(
   title: string,
   doneMessage: string,
   task: (signal: AbortSignal, tarPath?: string) => Promise<string>,
 ): Promise<void> {
-  const tarPath = vscode.workspace.getConfiguration('code-explore').inspect<string>('tarPath')?.globalValue;
+  const tarPath = vscode.workspace.getConfiguration('code-explore').get<string>('tarPath');
   let result: string;
 
   try {

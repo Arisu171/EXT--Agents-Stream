@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Easier Codex project config",
+  "description": "Config of a project in .easier. config.json can be committed. Values in local.json replace those in config.json, and git ignores it.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Version of the format."
+    },
+    "sql": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ],
+        "description": "A field of your own, for {name} in directCmd. May be ${env:NAME}."
+      },
+      "description": "How .sql files of this project are run. Filled in on the first run. Any value except type, envFile, and directCmd may be ${env:NAME}, which is read from envFile.",
+      "properties": {
+        "directCmd": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Command that runs a SQL file, sent to the terminal as it is. {file} is the SQL file, and {name} is any field of sql, also one you add yourself. Other names in braces are left to the terminal. Paths and values get their quotes automatically. Example: psql -h localhost -U {user} -d {database} -f {file}. Null: the command is built from the other fields. You are asked once before a new or changed command runs."
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "postgresql",
+            "mysql",
+            "mariadb",
+            "sqlserver",
+            "sqlite",
+            "duckdb",
+            null
+          ],
+          "description": "Type of the database. Null: taken from the start of url."
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Database URL, usually a variable such as ${env:DATABASE_URL}. The other values replace parts of it. Null: the other values are used."
+        },
+        "container": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Docker container of the server. Host and port are not needed with it. Null: the server is not in Docker."
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Address of a server without Docker. For SQL Server also an instance, such as localhost\\SQLEXPRESS. Null: localhost."
+        },
+        "port": {
+          "type": [
+            "number",
+            "string",
+            "null"
+          ],
+          "description": "Port of a server without Docker. Null: the usual one of the database. SQL Server is then reached without a port."
+        },
+        "database": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Database name, or a SQLite or DuckDB file relative to the project. Null: asked for when a script does not pick one itself, such as with USE. Empty: none."
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "User name, or a variable such as ${env:DB_USER}. Null: read from .easier/local.json, the container, the Windows account for SQL Server, or the settings of the client."
+        },
+        "password": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A variable such as ${env:DB_PASSWORD}. Write the password itself only into .easier/local.json, which git ignores. Null: read from that file, the container, or left to the client."
+        },
+        "envFile": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Env file with the variables, absolute or relative to the project. Null: .env in the project."
+        },
+        "clientPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Full path of the command line client. Null: found on the PATH."
+        },
+        "arguments": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Extra options for the client. They are shown in the terminal, so do not put a password here. Null: none."
+        }
+      }
+    }
+  }
+}
