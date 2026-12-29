@@ -4,6 +4,7 @@ Native terminal companion of Easier Codex, written in Rust. The `easier` command
 
 ## Layout
 
+- `build.rs`: puts `assets/ico/app.ico` from the repo root and the version details into the Windows program
 - `src/main.rs`: command line and tab entry points
 - `src/ui/folders.rs`: folder tree and command prompt
 - `src/ui/templates.rs`: name, shell, and command fields of an open launch template

@@ -10,7 +10,10 @@
 node_modules/
 
 # Local Output
-build/
+build/*
+!build/release/
+build/release/*
+!build/release/CHANGELOG.md
 logs/
 dist/
 out/
