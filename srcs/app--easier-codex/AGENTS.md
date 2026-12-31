@@ -1,4 +1,4 @@
-# Code Checkex CLI
+# Easier Codex CLI: agent guide
 
 Native terminal companion of Easier Codex, written in Rust. The `easier` command picks a folder, runs a shell or launch template in it, and reviews agent edits without VS Code. One key switches between the terminal and its pending files.
 
@@ -30,7 +30,7 @@ Native terminal companion of Easier Codex, written in Rust. The `easier` command
 node srcs/app--easier-codex/tools/buildCli.mjs            # writes build/debug/ and build/release/
 node srcs/app--easier-codex/tools/buildCli.mjs --debug    # only the debug build, for testing
 node srcs/app--easier-codex/tools/buildCli.mjs --install  # also registers the release build
-cd app--easier-codex && cargo test
+cd srcs/app--easier-codex && cargo test                  # unit tests
 ```
 
 ## Notes

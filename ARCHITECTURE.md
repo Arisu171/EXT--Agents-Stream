@@ -10,7 +10,7 @@ easier-codex (activate)
   ├── out/agents/*  ← assembled from codex-agents
   └── out/explore/* ← assembled from code-explore
 
-assets/ (repo root)
+srcs/ext--easier-codex/assets/
   └── junction/symlink as <pkg>/assets in each package
 ```
 

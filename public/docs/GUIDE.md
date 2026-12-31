@@ -4,7 +4,7 @@ This guide is for developers cloning the monorepo. Follow the **assets link** st
 
 ## Prerequisites
 
-- Node.js 20+ (or the version you already use for VS Code extension work)
+- Node.js 20+ (`.nvmrc` names the version used for this repository)
 - npm
 - VS Code or Cursor
 - Windows: Developer Mode or an elevated shell helps if symlink creation fails (junctions usually work without elevation)
@@ -33,10 +33,10 @@ New-Item -ItemType Junction -Path "code-checkex\assets" -Target (Resolve-Path "a
 New-Item -ItemType Junction -Path "codex-agents\assets" -Target (Resolve-Path "assets")
 New-Item -ItemType Junction -Path "code-explore\assets" -Target (Resolve-Path "assets")
 New-Item -ItemType Junction -Path "easier-codex\assets" -Target (Resolve-Path "assets")
-Copy-Item -Force "..\LICENSE" "code-checkex\LICENSE"
-Copy-Item -Force "..\LICENSE" "codex-agents\LICENSE"
-Copy-Item -Force "..\LICENSE" "code-explore\LICENSE"
-Copy-Item -Force "..\LICENSE" "easier-codex\LICENSE"
+Copy-Item -Force "..\..\LICENSE" "code-checkex\LICENSE"
+Copy-Item -Force "..\..\LICENSE" "codex-agents\LICENSE"
+Copy-Item -Force "..\..\LICENSE" "code-explore\LICENSE"
+Copy-Item -Force "..\..\LICENSE" "easier-codex\LICENSE"
 ```
 
 **macOS / Linux (in `srcs/ext--easier-codex/`):**
@@ -46,10 +46,10 @@ ln -s ../assets code-checkex/assets
 ln -s ../assets codex-agents/assets
 ln -s ../assets code-explore/assets
 ln -s ../assets easier-codex/assets
-cp ../LICENSE code-checkex/LICENSE
-cp ../LICENSE codex-agents/LICENSE
-cp ../LICENSE code-explore/LICENSE
-cp ../LICENSE easier-codex/LICENSE
+cp ../../LICENSE code-checkex/LICENSE
+cp ../../LICENSE codex-agents/LICENSE
+cp ../../LICENSE code-explore/LICENSE
+cp ../../LICENSE easier-codex/LICENSE
 ```
 
 Verify:

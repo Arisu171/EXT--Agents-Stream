@@ -2,7 +2,7 @@
   <img src="srcs/ext--easier-codex/assets/icon.png" width="128" alt="Easier Codex icon">
 </p>
 
-<h1 align="center">Easier Codex</h1>
+<h1 align="center" style="color: #2b78e4;">Easier Codex</h1>
 
 <p align="center">
   Review AI-generated file edits with confidence and run AI CLI tools inside VS Code or Cursor.
@@ -20,13 +20,13 @@
   </a>
 </p>
 
+<h2 style="color: #4CAF50;">Core Features</h2>
+
 Easier Codex combines diff review, an embedded terminal, and explorer tools in one extension:
 
 - **Code Checkex** detects edits made by AI tools, opens them in a clear Monaco diff view, and lets you accept or revert individual hunks or whole files.
 - **Codex Agents** provides a multi-tab terminal with IDE-aware profiles and launch templates for AI CLI workflows.
 - **Code Explore** runs `.exe` and `.sql` files and compresses or extracts archives from the explorer and editor menus.
-
-## Features
 
 ### Review AI edits
 
@@ -57,7 +57,53 @@ Easier Codex combines diff review, an embedded terminal, and explorer tools in o
 - Extract zip, 7z, rar, and tar archives into a new folder
 - Hold `Alt` in the menus for the variant that asks for options
 
-### Run SQL files
+<h2 style="color: #ff9800;">Directory Structure</h2>
+
+```text
+/EXT--Agents-Stream
+|-- assets/                     # Files of the whole product, such as the icon of easier-codex.exe
+|-- build/release/              # Release output, one folder per version; only CHANGELOG.md is committed
+|-- public/docs/                # Run guide for developers
+|-- srcs/
+|   |-- app--easier-codex/      # The easier command (Rust)
+|   |-- ext--easier-codex/      # The VS Code and Cursor extension
+|   |   |-- assets/             # Shared icons, media, styles, view scripts, and build tools
+|   |   |-- code-checkex/       # Diff review
+|   |   |-- codex-agents/       # Embedded terminal
+|   |   |-- code-explore/       # Executables, SQL files, and archives
+|   |   |-- easier-codex/       # The one extension that ships the three
+```
+
+<h2 style="color: #e91e63;">Documentation Index</h2>
+
+- [Run guide](public/docs/GUIDE.md): link the shared assets, compile, launch with F5, package, and build `easier`.
+- [Architecture](ARCHITECTURE.md): package boundaries, the diff pipeline, and the build tools.
+- [Roadmap](ROADMAP.md): near-term plan.
+- [Code changelog](CHANGELOG.md): what changed in the sources.
+- [Release changelog](build/release/CHANGELOG.md): what each release gives its users.
+
+<h2>Installation</h2>
+
+### Install a VSIX
+
+1. Download `easier-codex.vsix`.
+2. Open VS Code.
+3. Run **Extensions: Install from VSIX...**.
+4. Select the `.vsix` file.
+5. Reload the window if prompted.
+
+For local development, you can also launch the extension with VS Code's Extension Development Host.
+
+<h2>Getting started</h2>
+
+1. Open a workspace folder.
+2. Start an AI CLI in the Codex Agents terminal.
+3. Let the AI edit files in the workspace.
+4. Open **Code Checkex** in the Activity Bar.
+5. Review the pending files and accept or revert the changes.
+6. To ask for a correction, use the note button in the diff. The note lands in the agent's prompt; press `Enter` there to send it.
+
+<h2>Run SQL files</h2>
 
 The first run in a project asks for its database and saves the answer. Later runs do not ask.
 
@@ -123,7 +169,7 @@ Without `directCmd`:
 - The database name is only asked for when a script does not pick one itself, with `USE` or `\c`.
 - Before each run, the type of the container, server, or file is checked, except for SQL Server without a port. When it no longer fits, the script is not run and the database is asked for again. **Choose SQL Database** changes it at any time.
 
-### Work without VS Code
+<h2>Work without VS Code</h2>
 
 The `easier` command brings the review to any terminal. It is a separate native program; see [the guide](public/docs/GUIDE.md) to build and register it.
 
@@ -161,36 +207,7 @@ The `easier` command brings the review to any terminal. It is a separate native 
 | `Esc` or `Ctrl+O` | Back to the list |
 | `Ctrl+G` | Show every key; editing works as in nano |
 
-## Requirements
-
-- VS Code 1.85 or newer, or a compatible editor such as Cursor
-- Node.js and platform-specific native dependencies when building from source
-- To run `.sql` files: Docker, or the command line client of the database (`psql`, `mysql`, `mariadb`, `sqlcmd`, `sqlite3`, or `duckdb`)
-- `bsdtar` for zip, 7z, and rar archives (included with Windows 10 and newer)
-- `node-pty` must match the Electron ABI used by the host editor
-
-## Installation
-
-### Install a VSIX
-
-1. Download `easier-codex.vsix`.
-2. Open VS Code.
-3. Run **Extensions: Install from VSIX...**.
-4. Select the `.vsix` file.
-5. Reload the window if prompted.
-
-For local development, you can also launch the extension with VS Code's Extension Development Host.
-
-## Getting started
-
-1. Open a workspace folder.
-2. Start an AI CLI in the Codex Agents terminal.
-3. Let the AI edit files in the workspace.
-4. Open **Code Checkex** in the Activity Bar.
-5. Review the pending files and accept or revert the changes.
-6. To ask for a correction, use the note button in the diff. The note lands in the agent's prompt; press `Enter` there to send it.
-
-## Commands
+<h2>Commands</h2>
 
 | Command | Description |
 | --- | --- |
@@ -218,7 +235,7 @@ For local development, you can also launch the extension with VS Code's Extensio
 | `Code Explore: Extract Archive` | Extract into a new folder next to the archive |
 | `Code Explore: Extract Archive To...` | Choose the destination folder |
 
-## Keyboard shortcuts
+<h2>Keyboard shortcuts</h2>
 
 | Shortcut | Action |
 | --- | --- |
@@ -229,7 +246,7 @@ For local development, you can also launch the extension with VS Code's Extensio
 | `Alt+H` | Open the previous edited file |
 | `Alt+L` | Open the next edited file |
 
-## Settings
+<h2>Settings</h2>
 
 ### Code Checkex
 
@@ -257,11 +274,22 @@ Deprecated extension settings for file detection remain available for backward c
 - `code-explore.compatibilityLayer`
 - `code-explore.tarPath`
 
-## Privacy
+<h2>Build and test</h2>
+
+Install the dependencies once, with `npm install` in each of `code-checkex`, `codex-agents`, `code-explore`, and `easier-codex` under `srcs/ext--easier-codex/`. The [run guide](public/docs/GUIDE.md) has the full steps.
+
+```bash
+(cd srcs/ext--easier-codex/easier-codex && npm run compile)
+node srcs/app--easier-codex/tools/buildCli.mjs
+(cd srcs/app--easier-codex && cargo test)
+(cd srcs/ext--easier-codex/easier-codex && npm run package)
+```
+
+<h2>Privacy</h2>
 
 Easier Codex operates locally in VS Code or Cursor. It does not provide a cloud backend or account system. AI CLI tools may have their own network access, authentication, data handling, and usage policies.
 
-## Troubleshooting
+<h2>Troubleshooting</h2>
 
 ### Terminal does not start
 
@@ -286,11 +314,20 @@ cd srcs/ext--easier-codex/easier-codex
 npm run package
 ```
 
-## License
+<h2>License</h2>
 
 MIT License. Copyright (c) 2026 orias \<alongworkez@gmail.com\>.
 
 See [LICENSE](LICENSE). [NOTICE](NOTICE) names the included code of other projects.
+
+<h2 style="color: #607d8b;">System Requirements</h2>
+
+- VS Code 1.85 or newer, or a compatible editor such as Cursor
+- Node.js and platform-specific native dependencies when building from source
+- Rust 1.89 or newer to build the `easier` command
+- To run `.sql` files: Docker, or the command line client of the database (`psql`, `mysql`, `mariadb`, `sqlcmd`, `sqlite3`, or `duckdb`)
+- `bsdtar` for zip, 7z, and rar archives (included with Windows 10 and newer)
+- `node-pty` must match the Electron ABI used by the host editor
 
 ---
 

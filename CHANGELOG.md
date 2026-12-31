@@ -1,8 +1,23 @@
-# Code changelog
+# Changelog
+
+All notable changes to this project will be documented in this file.
 
 What changed in the code of both projects, newest first, one entry per commit or group of related commits. Written by hand. What a user gets in each release is described in `build/release/CHANGELOG.md`.
 
 Paths and names are the ones in use at the time of the change.
+
+## [Unreleased] - 2026-12-31 - Project standard
+
+### Changed
+
+- **File names**: `syncAssets.mjs`, `buildCli.mjs`, `diffMonaco.js` and `.css`, `projectConfig.json`, `editorHost.rs`, `cmds/registry.ts`, `runner/factory.ts`, and the scripts of `codex-agents` are camelCase and no longer repeat their folder.
+- **Run guide**: moved from `public/GUIDE.md` to `public/docs/GUIDE.md`.
+- **Documents**: the README follows the section order of the other projects, and `AGENTS.md` and `CLAUDE.md` are identical.
+- **Repository config**: add `.editorconfig`, `.gitattributes`, `.nvmrc`, and the Prettier config, and reorder `.gitignore`.
+
+### Fixed
+
+- **Run guide**: the manual commands that copy `LICENSE` into the packages use the right path.
 
 ## 2026-12-29
 
