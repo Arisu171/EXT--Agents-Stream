@@ -1,0 +1,11 @@
+.agents
+.claude
+.cursor
+node_modules
+out
+build
+.cache
+private
+srcs/app--easier-codex
+srcs/ext--easier-codex/assets/media
+package-lock.json

@@ -1,29 +1,38 @@
-# Editor and Agents
-.agents
-.claude
-.cursor
+# Editor and agents
 .vscode
 .code
 .idea
+.claude
+.cursor
+.agents
 
-# Node Libraries
-node_modules/
+# Private
+private
 
-# Local Output
+# Dependencies
+node_modules
+
+# Environment files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+.temp/
+temp/*
+!temp/.gitkeep
+.cache/
+
+# Build outputs (the release changelog is written by hand and tracked)
 build/*
 !build/release/
 build/release/*
 !build/release/CHANGELOG.md
-logs/
 dist/
 out/
 bin/
-
-# Temporaries
-.cache/
-temp/*
-*.tmp
-!temp/.gitkeep
-
-# Secrets
-.env
+target/
+*.vsix
