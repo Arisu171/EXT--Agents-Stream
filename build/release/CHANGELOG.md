@@ -10,7 +10,7 @@ Written by hand, never by a script. When a release is built again under the same
 | --- | --- |
 | First built | 2026-12-29 |
 | Last built | 2026-12-29 |
-| Source | commit `b88abe7` |
+| Source | commit `d9e1fef` |
 | `easier-codex.exe` | The `easier` command, for Windows |
 | `easier-codex.vsix` | The extension `orias.easier-codex`, for VS Code 1.85 or newer |
 
