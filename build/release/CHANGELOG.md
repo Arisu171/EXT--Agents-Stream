@@ -10,7 +10,7 @@ Written by hand, never by a script. When a release is built again under the same
 | --- | --- |
 | First built | 2026-12-29 |
 | Last built | 2026-12-29 |
-| Source | commit `9554a12`; `easier-codex.exe` built again with the icon added after it |
+| Source | commit `b88abe7` |
 | `easier-codex.exe` | The `easier` command, for Windows |
 | `easier-codex.vsix` | The extension `orias.easier-codex`, for VS Code 1.85 or newer |
 
@@ -27,6 +27,9 @@ First release under the name Easier Codex. It replaces Agents Stream 0.1.0 (2026
 Extension:
 
 - Code Explore: run `.exe` files, and compress or extract archives from the explorer.
+- Run `.sql` files on PostgreSQL, MySQL, MariaDB, SQL Server, SQLite, or DuckDB, also inside Docker containers. The database is asked for once per project, or read from a variable such as `DATABASE_URL`.
+- Run `.sql` files with a command of your own instead, written as `directCmd`.
+- The database of a project is kept in `.easier/config.json`, which can be shared. Typed passwords stay in `.easier/local.json`, which git ignores.
 - Undo for reviews, by change, by file, or for a whole bulk action.
 - Reject buttons for files and folders in the pending lists.
 - Notes about a change, and files from the explorer, can be sent to the prompt of the running agent.
@@ -58,6 +61,8 @@ The `easier` command, new in this release:
 
 ### Known limits
 
+- Running `.sql` files has not been tried on a real SQL Server or MariaDB yet.
+- `easier` does not run `.sql` files or read `.easier` yet.
 - `easier` opens terminals only on Windows.
 - Reviews in `easier` and in the extension are separate: accepting a file in one does not accept it in the other.
 - Edits made in the first seconds after opening an empty terminal in `easier` can be missed.
