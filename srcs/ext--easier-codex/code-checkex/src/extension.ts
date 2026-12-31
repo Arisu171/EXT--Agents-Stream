@@ -13,7 +13,7 @@ import { migrateLegacyTextFileSettings, refreshTextFileRules } from './watcher/f
 import { refreshFileSizeLimit } from './watcher/fileSizeLimit';
 import { isExcludedPathSegment, refreshPathExclusions } from './watcher/pathExclusions';
 import { GitBranchWatcher } from './watcher/gitBranchWatcher';
-import { registerAllCommands } from './cmds/commandsRegistry';
+import { registerAllCommands } from './cmds/registry';
 import { NavigationManager } from './check/navigationManager';
 import { PendingFilesPanel } from './views/pendingFilesPanel';
 import { coalesce } from './utils/coalesce';

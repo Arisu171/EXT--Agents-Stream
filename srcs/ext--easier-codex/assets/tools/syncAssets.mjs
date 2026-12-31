@@ -18,7 +18,7 @@ function rmrf(target) {
 
 function ensureHardLink(linkPath, targetAbs) {
   if (!fs.existsSync(targetAbs)) {
-    throw new Error(`[sync-assets] missing target: ${targetAbs}`);
+    throw new Error(`[syncAssets] missing target: ${targetAbs}`);
   }
 
   let alreadyLinked = false;
@@ -43,7 +43,7 @@ function ensureHardLink(linkPath, targetAbs) {
 
 function ensureLink(linkPath, targetAbs) {
   if (!fs.existsSync(targetAbs)) {
-    throw new Error(`[sync-assets] missing target: ${targetAbs}`);
+    throw new Error(`[syncAssets] missing target: ${targetAbs}`);
   }
 
   let alreadyOk = false;
@@ -70,20 +70,20 @@ function ensureLink(linkPath, targetAbs) {
 
 function main() {
   if (!fs.existsSync(assetsRoot)) {
-    console.error('[sync-assets] missing assets/ in ext--easier-codex');
+    console.error('[syncAssets] missing assets/ in ext--easier-codex');
     process.exit(1);
   }
 
   const licenseSrc = path.join(repoRoot, 'LICENSE');
   if (!fs.existsSync(licenseSrc)) {
-    console.error('[sync-assets] missing LICENSE at the repository root');
+    console.error('[syncAssets] missing LICENSE at the repository root');
     process.exit(1);
   }
 
   for (const pkg of PACKAGES) {
     const pkgRoot = path.join(projectRoot, pkg);
     if (!fs.existsSync(pkgRoot)) {
-      console.warn(`[sync-assets] skip missing package: ${pkg}`);
+      console.warn(`[syncAssets] skip missing package: ${pkg}`);
       continue;
     }
     ensureLink(path.join(pkgRoot, 'assets'), assetsRoot);
@@ -96,7 +96,7 @@ function main() {
     path.join(repoRoot, 'README.md'),
   );
 
-  console.log('[sync-assets] linked package assets/; README hardlinked; LICENSE copied');
+  console.log('[syncAssets] linked package assets/; README hardlinked; LICENSE copied');
 }
 
 main();

@@ -328,10 +328,10 @@ export class DiffEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.Uri.joinPath(this.extensionUri, 'node_modules', 'monaco-editor', 'min', 'vs')
     );
     const scriptUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'assets', 'view', 'diff.monaco.js')
+      vscode.Uri.joinPath(this.extensionUri, 'assets', 'view', 'diffMonaco.js')
     );
     const styleUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'assets', 'view', 'diff.monaco.css')
+      vscode.Uri.joinPath(this.extensionUri, 'assets', 'view', 'diffMonaco.css')
     );
     const cspSource = webview.cspSource;
     const nonce = makeNonce();

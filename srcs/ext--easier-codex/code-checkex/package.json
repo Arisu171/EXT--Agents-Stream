@@ -249,7 +249,7 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "precompile": "node ../assets/tools/sync-assets.mjs",
+    "precompile": "node ../assets/tools/syncAssets.mjs",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./"
   },

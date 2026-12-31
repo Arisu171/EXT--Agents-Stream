@@ -15,16 +15,16 @@ License: MIT. Copyright (c) 2026 orias \<alongworkez@gmail.com\>. See `LICENSE`.
 | `srcs/ext--easier-codex/code-explore/` | Run executables and SQL files, archives | `srcs/ext--easier-codex/code-explore/AGENTS.md`, root `ARCHITECTURE.md` |
 | `srcs/app--easier-codex/` | Terminal version (`easier`, Rust) | `srcs/app--easier-codex/AGENTS.md`, root `ARCHITECTURE.md` |
 | `srcs/ext--easier-codex/easier-codex/` | Unified shell | `srcs/ext--easier-codex/easier-codex/package.json` |
-| `srcs/ext--easier-codex/assets/` | Shared static files + tools | `srcs/ext--easier-codex/assets/tools/`, `public/GUIDE.md` |
+| `srcs/ext--easier-codex/assets/` | Shared static files + tools | `srcs/ext--easier-codex/assets/tools/`, `public/docs/GUIDE.md` |
 
-`build/debug/` (testing) and `build/release/easier-codex-<version>/` (use, one folder per version) hold the output of both projects, `.cache/` the compiler cache; only `build/release/CHANGELOG.md` is committed. Root holds workspace + project docs (`README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `public/GUIDE.md`). Edit feature code in Check / Agents / Explore; edit shared static files in `srcs/ext--easier-codex/assets/`; F5 via `easier-codex`.
+`build/debug/` (testing) and `build/release/easier-codex-<version>/` (use, one folder per version) hold the output of both projects, `.cache/` the compiler cache; only `build/release/CHANGELOG.md` is committed. Root holds workspace + project docs (`README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `public/docs/GUIDE.md`). Edit feature code in Check / Agents / Explore; edit shared static files in `srcs/ext--easier-codex/assets/`; F5 via `easier-codex`.
 
 ## Commands
 
 ```bash
-node srcs/ext--easier-codex/assets/tools/sync-assets.mjs
+node srcs/ext--easier-codex/assets/tools/syncAssets.mjs
 (cd srcs/ext--easier-codex/easier-codex && npm install && npm run compile)
-node srcs/app--easier-codex/tools/build-cli.mjs
+node srcs/app--easier-codex/tools/buildCli.mjs
 (cd srcs/ext--easier-codex/easier-codex && npm run package)
 ```
 

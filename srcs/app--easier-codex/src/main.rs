@@ -2,6 +2,7 @@ mod buffer;
 mod command;
 mod config;
 mod diff;
+#[path = "editorHost.rs"]
 mod editor_host;
 mod highlight;
 mod install;

@@ -18,7 +18,7 @@ Every package loads icons and webview files from `./assets/...`. That folder mus
 From the repository root:
 
 ```bash
-node srcs/ext--easier-codex/assets/tools/sync-assets.mjs
+node srcs/ext--easier-codex/assets/tools/syncAssets.mjs
 ```
 
 Inside `srcs/ext--easier-codex/`, this creates `code-checkex/assets`, `codex-agents/assets`, `code-explore/assets`, and `easier-codex/assets` as junctions (Windows) or directory symlinks (POSIX), and copies the repo-root `LICENSE` into each package.
@@ -113,7 +113,7 @@ Production dependencies (`diff`, `ignore`, `monaco-editor`, `node-pty`, xterm pa
 Needs Rust 1.89 or newer, and Windows Terminal to open tabs.
 
 ```bash
-node srcs/app--easier-codex/tools/build-cli.mjs --release --install
+node srcs/app--easier-codex/tools/buildCli.mjs --release --install
 ```
 
 This writes `build/release/easier-codex-<version>/easier-codex.exe`, copies it to `%LOCALAPPDATA%\Programs\easier-codex\bin` as `easier.exe`, and adds that folder to your PATH. Open a new terminal and run `easier`. Run `easier uninstall` to remove it.
@@ -124,7 +124,7 @@ Without `--release`, it also writes `build/debug/easier-codex.exe`, which has de
 
 | Symptom | What to check |
 | --- | --- |
-| Missing icon or blank diff/terminal chrome | `assets` link missing; re-run `node srcs/ext--easier-codex/assets/tools/sync-assets.mjs` |
+| Missing icon or blank diff/terminal chrome | `assets` link missing; re-run `node srcs/ext--easier-codex/assets/tools/syncAssets.mjs` |
 | Terminal fails to spawn | Rebuild `node-pty` for the host Electron ABI |
 | `Ctrl+I` moves the focus in `easier` instead of listing the templates | The terminal sends the same code for `Ctrl+I` and `Tab`; use `Ctrl+E` or `F2` |
 | `easier` in VS Code opens its tabs in Windows Terminal | Install the extension in that window, then open a new terminal; older terminals do not know the window |
@@ -136,6 +136,6 @@ Without `--release`, it also writes `build/debug/easier-codex.exe`, which has de
 
 ## Related docs
 
-- [README.md](../README.md)
-- [ARCHITECTURE.md](../ARCHITECTURE.md)
-- [ROADMAP.md](../ROADMAP.md)
+- [README.md](../../README.md)
+- [ARCHITECTURE.md](../../ARCHITECTURE.md)
+- [ROADMAP.md](../../ROADMAP.md)

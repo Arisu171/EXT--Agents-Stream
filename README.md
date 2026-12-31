@@ -125,7 +125,7 @@ Without `directCmd`:
 
 ### Work without VS Code
 
-The `easier` command brings the review to any terminal. It is a separate native program; see [the guide](public/GUIDE.md) to build and register it.
+The `easier` command brings the review to any terminal. It is a separate native program; see [the guide](public/docs/GUIDE.md) to build and register it.
 
 - `easier` lists the folders below the current one. Press `Tab` to switch between the folders and the prompt.
 - Type any command, such as `claude`, and press `Enter` to run it in the selected folder with your default terminal, right where you are. `Ctrl+Enter` (or `Alt+Enter`) opens it in a new tab instead.
@@ -272,7 +272,7 @@ Rebuild or reinstall `node-pty` for the Electron ABI used by your VS Code or Cur
 When running from source, synchronize the shared assets and rebuild the extension:
 
 ```bash
-node srcs/ext--easier-codex/assets/tools/sync-assets.mjs
+node srcs/ext--easier-codex/assets/tools/syncAssets.mjs
 cd srcs/ext--easier-codex/easier-codex
 npm run compile
 ```

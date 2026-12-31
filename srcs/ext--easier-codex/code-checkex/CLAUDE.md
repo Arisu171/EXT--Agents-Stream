@@ -10,7 +10,7 @@ npm run compile
 npm run watch
 ```
 
-Link the shared `assets/` before compile (`node ../assets/tools/sync-assets.mjs`). Prefer launching via **Run Easier Codex** from `ex.code-workspace`.
+Link the shared `assets/` before compile (`node ../assets/tools/syncAssets.mjs`). Prefer launching via **Run Easier Codex** from `ex.code-workspace`.
 
 ## Architecture (short)
 

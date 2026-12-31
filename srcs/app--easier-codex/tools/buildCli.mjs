@@ -21,13 +21,13 @@ const unknown = options.filter((option) => !['--debug', '--release', '--install'
 const chosen = ['debug', 'release'].filter((variant) => options.includes(`--${variant}`));
 const variants = chosen.length > 0 ? chosen : ['debug', 'release'];
 if (unknown.length > 0 || (options.includes('--install') && !variants.includes('release'))) {
-  console.error(`[build-cli] ${unknown.length > 0 ? `unknown option ${unknown[0]}` : '--install needs the release build'}`);
+  console.error(`[buildCli] ${unknown.length > 0 ? `unknown option ${unknown[0]}` : '--install needs the release build'}`);
   process.exit(1);
 }
 
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: crateRoot, stdio: 'inherit' });
-  if (result.error) { console.error(`[build-cli] ${command}: ${result.error.message}`); }
+  if (result.error) { console.error(`[buildCli] ${command}: ${result.error.message}`); }
   if (result.status !== 0) { process.exit(result.status ?? 1); }
 }
 
@@ -35,6 +35,6 @@ for (const variant of variants) {
   run('cargo', ['build', '--locked', '--target-dir', cacheDir, ...(variant === 'release' ? ['--release'] : [])]);
   fs.mkdirSync(path.dirname(outFile(variant)), { recursive: true });
   fs.copyFileSync(path.join(cacheDir, variant, `easier${suffix}`), outFile(variant));
-  console.log(`[build-cli] ${outFile(variant)}`);
+  console.log(`[buildCli] ${outFile(variant)}`);
 }
 if (options.includes('--install')) { run(outFile('release'), ['install']); }

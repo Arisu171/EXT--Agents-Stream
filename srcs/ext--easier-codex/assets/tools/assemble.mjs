@@ -79,7 +79,7 @@ function main() {
     stageDir(path.join(root, 'out'), path.join(outDir, stage));
   }
 
-  run(projectRoot, 'node', [path.join(__dirname, 'sync-assets.mjs')]);
+  run(projectRoot, 'node', [path.join(__dirname, 'syncAssets.mjs')]);
 
   console.log(`[assemble] staged ${MODULES.map(({ stage }) => `out/${stage}`).join(', ')}; assets/ linked`);
 }

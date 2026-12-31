@@ -15,7 +15,7 @@ Native terminal companion of Easier Codex, written in Rust. The `easier` command
 - `src/profiles.rs`, `src/settings.rs`: terminals, templates, and settings in the editor's user folder; only templates are written, one at a time
 - `src/config.rs`: the user's `config.json`
 - `src/presence.rs`: tells which folders have an open review
-- `src/editor_host.rs`: asks the extension for tabs, answered by `srcs/ext--easier-codex/codex-agents/src/agents/terminalHost.ts`
+- `src/editorHost.rs`: asks the extension for tabs, answered by `srcs/ext--easier-codex/codex-agents/src/agents/terminalHost.ts`
 - `src/launch.rs`: tabs and shell startup commands
 - `src/terminal/`: hosted terminals: pseudo console (`pty.rs`), raw input and output (`console.rs`), reserved keys (`input.rs`), and the screen model for coming back (`screen.rs`)
 - `src/install.rs`: registers `easier` on the user's PATH
@@ -27,9 +27,9 @@ Native terminal companion of Easier Codex, written in Rust. The `easier` command
 ## Build
 
 ```bash
-node srcs/app--easier-codex/tools/build-cli.mjs            # writes build/debug/ and build/release/
-node srcs/app--easier-codex/tools/build-cli.mjs --debug    # only the debug build, for testing
-node srcs/app--easier-codex/tools/build-cli.mjs --install  # also registers the release build
+node srcs/app--easier-codex/tools/buildCli.mjs            # writes build/debug/ and build/release/
+node srcs/app--easier-codex/tools/buildCli.mjs --debug    # only the debug build, for testing
+node srcs/app--easier-codex/tools/buildCli.mjs --install  # also registers the release build
 cd app--easier-codex && cargo test
 ```
 

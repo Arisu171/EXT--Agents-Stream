@@ -11,11 +11,11 @@ Diff-review package for Easier Codex. Detects AI CLI file edits and opens a Mona
 - `src/views/`: pending-files webview
 - `src/cmds/`: commands
 - `src/utils/`: coalesce, notify
-- `../assets/view/`: `diff.monaco.js` / `diff.monaco.css` (via package `assets/` link)
+- `../assets/view/`: `diffMonaco.js` / `diffMonaco.css` (via package `assets/` link)
 
 ## Build
 
-From repo root, link assets first (`node srcs/ext--easier-codex/assets/tools/sync-assets.mjs` or see `public/GUIDE.md`), then:
+From repo root, link assets first (`node srcs/ext--easier-codex/assets/tools/syncAssets.mjs` or see `public/docs/GUIDE.md`), then:
 
 ```bash
 npm install

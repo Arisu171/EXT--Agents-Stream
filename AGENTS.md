@@ -23,19 +23,19 @@ Easier Codex is one repository with two projects that are usually updated togeth
 - `ROADMAP.md`: near-term plan
 - `CHANGELOG.md`: code changes
 - `build/release/CHANGELOG.md`: product changes for each release
-- `public/GUIDE.md`: symlink, compile, F5, package
+- `public/docs/GUIDE.md`: symlink, compile, F5, package
 - `LICENSE`: MIT, Copyright (c) 2026 orias \<alongworkez@gmail.com\>
 - `NOTICE`: included code of other projects, trademarks
 
 ## Build
 
-Link `assets/` first (see `public/GUIDE.md`), then:
+Link `assets/` first (see `public/docs/GUIDE.md`), then:
 
 ```bash
 cd srcs/ext--easier-codex/easier-codex && npm install && npm run compile
 ```
 
-Command line tool: `node srcs/app--easier-codex/tools/build-cli.mjs` writes `easier-codex.exe`; tests run with `cargo test` in `srcs/app--easier-codex`.
+Command line tool: `node srcs/app--easier-codex/tools/buildCli.mjs` writes `easier-codex.exe`; tests run with `cargo test` in `srcs/app--easier-codex`.
 
 Package: `cd srcs/ext--easier-codex/easier-codex && npm run package` writes `easier-codex.vsix`.
 

@@ -31,7 +31,7 @@ Main areas under `srcs/ext--easier-codex/code-checkex/src/`:
 | `cmds/` | Command registration |
 | `utils/` | Coalesced refresh, notify helpers |
 
-Webview assets for the diff UI live in `assets/view/` (`diff.monaco.js`, `diff.monaco.css`). Monaco itself is loaded from `node_modules/monaco-editor/min` at runtime.
+Webview assets for the diff UI live in `assets/view/` (`diffMonaco.js`, `diffMonaco.css`). Monaco itself is loaded from `node_modules/monaco-editor/min` at runtime.
 
 ### codex-agents
 
@@ -106,7 +106,7 @@ Single shared tree (not duplicated per package):
 | `media/` | xterm browser bundles |
 | `style/` | Shared CSS (terminal) |
 | `view/` | Diff webview scripts |
-| `tools/` | `sync-assets.mjs`, `assemble.mjs`, `package.mjs` |
+| `tools/` | `syncAssets.mjs`, `assemble.mjs`, `package.mjs` |
 
 Each of `code-checkex`, `codex-agents`, `code-explore`, and `easier-codex` must expose `./assets` as a directory junction (Windows) or symlink (POSIX) to `srcs/ext--easier-codex/assets/`. Runtime URIs are always `extensionUri/assets/...`.
 
@@ -142,9 +142,9 @@ Text is inserted as a bracketed paste, or as one line when the running program d
 
 | Script | Action |
 | --- | --- |
-| `srcs/ext--easier-codex/assets/tools/sync-assets.mjs` | Link `assets/`, copy root `LICENSE` into each package |
+| `srcs/ext--easier-codex/assets/tools/syncAssets.mjs` | Link `assets/`, copy root `LICENSE` into each package |
 | `srcs/ext--easier-codex/assets/tools/assemble.mjs` | Compile Check + Agents + Explore + shell, stage `out/` |
-| `srcs/app--easier-codex/tools/build-cli.mjs` | Build the `easier` program into `build/debug/` and `build/release/easier-codex-<version>/`, register the release build with `--install` |
+| `srcs/app--easier-codex/tools/buildCli.mjs` | Build the `easier` program into `build/debug/` and `build/release/easier-codex-<version>/`, register the release build with `--install` |
 | `srcs/ext--easier-codex/assets/tools/package.mjs` | `vsce package` into `build/debug/` (with source maps) and `build/release/easier-codex-<version>/` |
 
 `easier-codex` npm scripts: `compile` → assemble; `package` → compile then package. Both build tools accept `--debug` or `--release` for only one of the two. Cargo keeps its cache in `.cache/cargo/`.

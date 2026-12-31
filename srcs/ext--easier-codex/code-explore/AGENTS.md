@@ -25,7 +25,7 @@ Explorer tools package for Easier Codex. Runs `.exe` and `.sql` files in a termi
 
 ## Build
 
-From repo root, link assets first (`node srcs/ext--easier-codex/assets/tools/sync-assets.mjs` or see `public/GUIDE.md`), then:
+From repo root, link assets first (`node srcs/ext--easier-codex/assets/tools/syncAssets.mjs` or see `public/docs/GUIDE.md`), then:
 
 ```bash
 npm install
@@ -39,7 +39,7 @@ Primary workflow is the unified extension: open `ex.code-workspace` and run **Ru
 - Commands and settings use the `code-explore.` prefix
 - Commands, menus, and settings are declared in both this `package.json` and `easier-codex/package.json`: change them together
 - The archive extensions in the `when` clauses must match `ARCHIVE_PATTERN` in `archive.ts`
-- A new database is an entry in `sqlDatabases.json` and a `type` value in `assets/schemas/project-config.json`. Only a new network protocol needs code, in `identifyServer`
+- A new database is an entry in `sqlDatabases.json` and a `type` value in `assets/schemas/projectConfig.json`. Only a new network protocol needs code, in `identifyServer`
 - Never put a SQL password on a command line. Users decide whether it is stored directly or as a variable, and it reaches the client through the environment. Typed ones are only written to `local.json`
 - A new field of `sql` goes into `FIELDS` in `sqlSettings.ts`, which writes it as null, and into the schema. When it can start a program or is not quoted, it also goes into `getCommandFields`
 - What belongs to a project goes into `.easier`, because programs without VS Code will read it too. Settings of the editor stay in the `code-explore.` settings

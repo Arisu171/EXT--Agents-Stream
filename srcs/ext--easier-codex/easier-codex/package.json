@@ -564,7 +564,7 @@
           ".easier/config.json",
           ".easier/local.json"
         ],
-        "url": "./assets/schemas/project-config.json"
+        "url": "./assets/schemas/projectConfig.json"
       }
     ]
   },

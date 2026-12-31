@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { DiffManager } from '../check/diffManager';
 import { IAiRunner } from '../runner/aiRunner';
-import { createRunner } from '../runner/runnerFactory';
+import { createRunner } from '../runner/factory';
 import { notify } from '../utils/notify';
 
 export interface CommandDeps {
